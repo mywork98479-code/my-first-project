@@ -1,0 +1,31 @@
+{
+  "name": "sathi-ai-rust",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:client": "vite",
+    "dev:server": "cargo run --bin sathi-ai-server",
+    "build": "vite build",
+    "build:rust": "cargo build --release --bin sathi-ai-server",
+    "typecheck": "tsc --noEmit",
+    "desktop": "npm run build && electron .",
+    "preview": "vite preview",
+    "test": "cargo test"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "electron": "^45.8.2",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

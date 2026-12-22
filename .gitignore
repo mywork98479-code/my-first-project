@@ -1,11 +1,20 @@
-# OS / Editor
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
+# Rust
+/target/
+Cargo.lock
 
-# Dependencies & build
+# Node / Electron
 node_modules/
 dist/
-build/
+dist-electron/
+
+# Env & local data
 .env
+.env.*
+!.env.example
+.data/
+workspace/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.log
