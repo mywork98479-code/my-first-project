@@ -11,7 +11,7 @@ export type EmotionState =
   | 'empathy'
   | 'neutral';
 
-export type TtsMode = 'edge' | 'browser' | 'openai';
+export type TtsMode = 'edge' | 'browser' | 'openai' | 'voicestudio';
 
 export type CompanionGender = 'female' | 'male';
 
@@ -28,6 +28,7 @@ export type EdgeVoicePreset =
 export interface VoiceConfig {
   enabled: boolean;
   ttsMode: TtsMode;
+  voicestudioUrl?: string;
   edgePreset: EdgeVoicePreset;
   browserVoiceName: string;
   openaiVoice: 'nova' | 'shimmer' | 'alloy' | 'echo' | 'fable' | 'onyx';

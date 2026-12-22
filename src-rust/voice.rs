@@ -87,3 +87,46 @@ pub async fn synthesize_openai_tts(
     }
     resp.bytes().await.map(|b| b.to_vec()).map_err(|e| e.to_string())
 }
+
+pub async fn check_voicestudio_health(voicestudio_url: &str) -> Value {
+    let root = if voicestudio_url.trim().is_empty() {
+        "http://127.0.0.1:7860"
+    } else {
+        voicestudio_url.trim().trim_end_matches('/')
+    };
+    let client = reqwest::Client::new();
+    match client.get(format!("{root}/health")).send().await {
+        Ok(res) => json!({ "ok": res.status().is_success(), "url": root }),
+        Err(e) => json!({ "ok": false, "url": root, "error": e.to_string() }),
+    }
+}
+
+pub async fn synthesize_voicestudio_tts(
+    text: &str,
+    voicestudio_url: &str,
+    preset: &str,
+) -> Result<Vec<u8>, String> {
+    let root = if voicestudio_url.trim().is_empty() {
+        "http://127.0.0.1:7860"
+    } else {
+        voicestudio_url.trim().trim_end_matches('/')
+    };
+    let client = reqwest::Client::new();
+    let payload = json!({
+        "text": text,
+        "voice": preset,
+        "language": "auto"
+    });
+    for suffix in ["/api/tts", "/synthesize", "/v1/audio/speech"] {
+        if let Ok(resp) = client.post(format!("{root}{suffix}")).json(&payload).send().await {
+            if resp.status().is_success() {
+                if let Ok(bytes) = resp.bytes().await {
+                    if !bytes.is_empty() {
+                        return Ok(bytes.to_vec());
+                    }
+                }
+            }
+        }
+    }
+    Err(format!("VoiceStudio server unreachable at {root}"))
+}

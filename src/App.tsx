@@ -49,6 +49,7 @@ import { MemoryPanel } from './components/MemoryPanel';
 import { SathiHarnessDrawer } from './components/SathiHarnessDrawer';
 import { ActivityPanel } from './components/ActivityPanel';
 import { WorkflowsPanel } from './components/WorkflowsPanel';
+import { HoloHud } from './components/HoloHud';
 
 const STARTERS = [
   'Hey Sathi! Aaj mera mood thoda off hai, kuch sweet aur motivating bolo.',
@@ -432,6 +433,29 @@ export function App() {
 
   return (
     <div className="app-shell">
+      {showHud ? (
+        <HoloHud
+          config={config}
+          messages={messages}
+          input={input}
+          onInputChange={setInput}
+          onSend={handleSend}
+          onStopStream={() => abortRef.current?.abort()}
+          onToggleMic={handleToggleMic}
+          streaming={streaming}
+          speaking={speaking}
+          listening={listening}
+          isOnline={isOnline}
+          backendOk={backendOk}
+          emotion={emotion}
+          onOpenSettings={() => setShowSettings(true)}
+          onOpenMemory={() => setShowMemory(true)}
+          onOpenActivity={() => setShowActivity(true)}
+          onOpenWorkflows={() => setShowWorkflows(true)}
+          micSupported={isSpeechRecognitionSupported()}
+        />
+      ) : (
+      <>
       <header className="topbar">
         <AvatarStage
           name={config.companionName || 'Sathi'}
@@ -761,6 +785,8 @@ export function App() {
           )}
         </form>
       </footer>
+      </>
+      )}
 
       {showSettings && (
         <SettingsModal

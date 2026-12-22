@@ -143,6 +143,7 @@ export async function speakText(
           apiKey: config.apiKey,
           baseUrl: config.baseUrl,
           openaiVoice: config.voice.openaiVoice,
+          voicestudioUrl: config.voice.voicestudioUrl || 'http://127.0.0.1:7860',
         }),
       });
       if (res.ok) {

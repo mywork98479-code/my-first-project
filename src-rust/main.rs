@@ -81,16 +81,26 @@ struct TtsReq {
     text: String,
     #[serde(default = "default_tts_mode")]
     mode: String,
+    #[serde(default = "default_tts_preset")]
+    preset: String,
     #[serde(default, rename = "apiKey")]
     api_key: String,
     #[serde(default = "default_openai_url", rename = "baseUrl")]
     base_url: String,
     #[serde(default = "default_openai_voice", rename = "openaiVoice")]
     openai_voice: String,
+    #[serde(default = "default_voicestudio_url", rename = "voicestudioUrl")]
+    voicestudio_url: String,
 }
 
 fn default_tts_mode() -> String {
     "browser".to_string()
+}
+fn default_tts_preset() -> String {
+    "swara-sweet".to_string()
+}
+fn default_voicestudio_url() -> String {
+    "http://127.0.0.1:7860".to_string()
 }
 fn default_openai_url() -> String {
     "https://api.openai.com/v1".to_string()
@@ -259,6 +269,10 @@ async fn get_voice_presets() -> Json<Value> {
     Json(voice::voice_presets())
 }
 
+async fn voicestudio_status() -> Json<Value> {
+    Json(voice::check_voicestudio_health("http://127.0.0.1:7860").await)
+}
+
 async fn post_tts(Json(req): Json<TtsReq>) -> Result<Response, (StatusCode, String)> {
     if req.text.trim().is_empty() {
         return Err((StatusCode::BAD_REQUEST, "Missing text".to_string()));
@@ -279,9 +293,24 @@ async fn post_tts(Json(req): Json<TtsReq>) -> Result<Response, (StatusCode, Stri
         );
         return Ok(resp);
     }
+    if req.mode == "voicestudio" {
+        let audio = voice::synthesize_voicestudio_tts(
+            &req.text,
+            &req.voicestudio_url,
+            &req.preset,
+        )
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, e))?;
+        let mut resp = Response::new(Body::from(audio));
+        resp.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("audio/wav"),
+        );
+        return Ok(resp);
+    }
     Err((
         StatusCode::NOT_IMPLEMENTED,
-        "Server TTS requires OpenAI mode/key; use browser speechSynthesis fallback.".to_string(),
+        "Server TTS requires VoiceStudio or OpenAI mode; use browser speechSynthesis fallback.".to_string(),
     ))
 }
 
@@ -702,6 +731,7 @@ fn build_router(state: AppState) -> Router {
         .route("/api/chat", post(chat_stream))
         .route("/api/test-connection", post(test_connection))
         .route("/api/voice/presets", get(get_voice_presets))
+        .route("/api/voicestudio/status", get(voicestudio_status))
         .route("/api/tts", post(post_tts))
         .route(
             "/api/voice/sample",

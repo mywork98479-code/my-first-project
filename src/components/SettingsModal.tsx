@@ -354,12 +354,13 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                         ...draft,
                         voice: {
                           ...draft.voice,
-                          ttsMode: e.target.value as 'edge' | 'browser' | 'openai',
+                          ttsMode: e.target.value as 'edge' | 'browser' | 'openai' | 'voicestudio',
                         },
                       })
                     }
                   >
                     <option value="edge">Edge-TTS Neural Female (Free &amp; Realistic)</option>
+                    <option value="voicestudio">VoiceStudio (Local OmniVoice / Voice Clone)</option>
                     <option value="browser">Browser Built-in Voice (Offline)</option>
                     <option value="openai">OpenAI TTS (requires OpenAI key)</option>
                   </select>
@@ -386,6 +387,24 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                   </select>
                 </div>
               </div>
+
+              {draft.voice.ttsMode === 'voicestudio' && (
+                <div className="field">
+                  <label htmlFor="voicestudio-url">VoiceStudio Local Server URL (debpalash/VoiceStudio)</label>
+                  <input
+                    id="voicestudio-url"
+                    type="text"
+                    value={draft.voice.voicestudioUrl || 'http://127.0.0.1:7860'}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        voice: { ...draft.voice, voicestudioUrl: e.target.value },
+                      })
+                    }
+                    placeholder="http://127.0.0.1:7860"
+                  />
+                </div>
+              )}
 
               {draft.voice.ttsMode === 'edge' && (
                 <div className="field">
