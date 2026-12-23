@@ -87,6 +87,9 @@ export function App() {
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [offlineMode, setOfflineMode] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
   const [pendingTools, setPendingTools] = useState<PendingToolCall[]>([]);
   const [lastPrompt, setLastPrompt] = useState<string>('');
   const [latencyStats, setLatencyStats] = useState<{
@@ -484,6 +487,22 @@ export function App() {
           micSupported={isSpeechRecognitionSupported()}
           siriMode={callMode}
           onToggleSiriMode={() => setCallMode((v) => !v)}
+          offlineMode={offlineMode}
+          onToggleOfflineMode={() => {
+            setOfflineMode((prev) => {
+              const next = !prev;
+              if (next) {
+                handleSaveConfig({
+                  ...config,
+                  provider: 'ollama',
+                  model: 'llama3.2',
+                  baseUrl: 'http://localhost:11434',
+                  voice: { ...config.voice, ttsMode: 'browser' },
+                });
+              }
+              return next;
+            });
+          }}
         />
       ) : (
       <>

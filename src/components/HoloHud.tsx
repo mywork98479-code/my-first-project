@@ -5,24 +5,26 @@ import {
   Compass,
   FileSpreadsheet,
   FileText,
+  Globe,
   History,
-  Maximize2,
   MessageSquare,
   Mic,
   MicOff,
-  Minus,
   PenTool,
   Search,
   Send,
   Settings,
   Square,
-  X,
+  Terminal,
+  WifiOff,
   Zap,
 } from 'lucide-react';
 import { ChatMessage, EmotionState, ProviderConfig } from '../types';
 import { DEFAULT_AVATAR_SVG, DEFAULT_MALE_AVATAR_SVG } from '../lib/storage';
 import { AssistantState } from './HoloAvatarRig';
 import { VrmHoloStage } from './VrmHoloStage';
+import { InbuiltBrowser } from './InbuiltBrowser';
+import { InbuiltTerminal } from './InbuiltTerminal';
 
 interface HoloHudProps {
   config: ProviderConfig;
@@ -45,6 +47,8 @@ interface HoloHudProps {
   micSupported: boolean;
   siriMode?: boolean;
   onToggleSiriMode?: () => void;
+  offlineMode?: boolean;
+  onToggleOfflineMode?: () => void;
 }
 
 function InfinityLogo({ size = 26 }: { size?: number }) {
@@ -95,11 +99,14 @@ export function HoloHud({
   micSupported,
   siriMode = false,
   onToggleSiriMode,
+  offlineMode = false,
+  onToggleOfflineMode,
 }: HoloHudProps) {
   const [now, setNow] = useState(() => new Date());
   const [chatMinimized, setChatMinimized] = useState(false);
   const [activeGesture, setActiveGesture] = useState<string | null>(null);
   const [highlightedAction, setHighlightedAction] = useState<string | null>(null);
+  const [workspaceTab, setWorkspaceTab] = useState<'assistant' | 'browser' | 'terminal'>('assistant');
 
   const triggerAction = (action: string, gesture: string, fn: () => void) => {
     setActiveGesture(gesture);
@@ -169,11 +176,48 @@ export function HoloHud({
           </div>
         </div>
 
+        <div className="holo-workspace-tabs">
+          <button
+            type="button"
+            className={`holo-tab-pill ${workspaceTab === 'assistant' ? 'active' : ''}`}
+            onClick={() => setWorkspaceTab('assistant')}
+          >
+            <MessageSquare size={14} /> Assistant
+          </button>
+          <button
+            type="button"
+            className={`holo-tab-pill ${workspaceTab === 'browser' ? 'active' : ''}`}
+            onClick={() => setWorkspaceTab('browser')}
+          >
+            <Globe size={14} /> Browser
+          </button>
+          <button
+            type="button"
+            className={`holo-tab-pill ${workspaceTab === 'terminal' ? 'active' : ''}`}
+            onClick={() => setWorkspaceTab('terminal')}
+          >
+            <Terminal size={14} /> Terminal
+          </button>
+        </div>
+
         <div className="holo-top-right">
-          <div className="holo-status-pill">
-            <span className={`holo-dot ${isOnline ? 'online' : 'offline'}`} />
-            <span>{isOnline ? 'Online' : 'Offline'}</span>
-          </div>
+          {onToggleOfflineMode && (
+            <button
+              type="button"
+              className={`holo-status-pill clickable ${offlineMode ? 'offline-active' : ''}`}
+              onClick={onToggleOfflineMode}
+              title="Toggle Offline Local Mode (Ollama + Offline Browser Voice)"
+            >
+              <WifiOff size={13} />
+              <span>{offlineMode ? 'Offline Local' : isOnline ? 'Online' : 'Offline'}</span>
+            </button>
+          )}
+          {!onToggleOfflineMode && (
+            <div className="holo-status-pill">
+              <span className={`holo-dot ${isOnline ? 'online' : 'offline'}`} />
+              <span>{isOnline ? 'Online' : 'Offline'}</span>
+            </div>
+          )}
           <div className="holo-clock">
             <div className="holo-time">{timeStr}</div>
             <div className="holo-date">{dateStr}</div>
@@ -190,43 +234,20 @@ export function HoloHud({
           <button type="button" className="holo-icon-btn" onClick={onOpenSettings} title="Settings">
             <Settings size={16} />
           </button>
-          <div className="holo-win-controls">
-            <button
-              type="button"
-              className="holo-icon-btn"
-              onClick={() => (window as unknown as { sathiWindow?: { minimize?: () => void } }).sathiWindow?.minimize?.()}
-              title="Minimize"
-              aria-label="Minimize window"
-            >
-              <Minus size={15} />
-            </button>
-            <button
-              type="button"
-              className="holo-icon-btn"
-              onClick={() => (window as unknown as { sathiWindow?: { maximize?: () => void } }).sathiWindow?.maximize?.()}
-              title="Maximize / Restore"
-              aria-label="Maximize window"
-            >
-              <Maximize2 size={14} />
-            </button>
-            <button
-              type="button"
-              className="holo-icon-btn close"
-              onClick={() => {
-                const w = window as unknown as { sathiWindow?: { close?: () => void } };
-                if (w.sathiWindow?.close) w.sathiWindow.close();
-                else window.close();
-              }}
-              title="Close Sathi AI"
-              aria-label="Close application"
-            >
-              <X size={16} />
-            </button>
-          </div>
         </div>
       </header>
 
-      {/* Main 3-Column HUD Stage */}
+      {/* Main Standalone Workspace / HUD Stage */}
+      {workspaceTab === 'browser' ? (
+        <InbuiltBrowser
+          onAskAboutUrl={(q) => {
+            setWorkspaceTab('assistant');
+            onSend(q);
+          }}
+        />
+      ) : workspaceTab === 'terminal' ? (
+        <InbuiltTerminal />
+      ) : (
       <div className="holo-main">
         {/* Left Column */}
         <aside className="holo-col holo-left">
@@ -416,6 +437,7 @@ export function HoloHud({
           </div>
         </aside>
       </div>
+      )}
 
       {/* Bottom Command Bar */}
       <footer className="holo-bottom-bar">

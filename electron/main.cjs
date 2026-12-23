@@ -95,21 +95,24 @@ async function createWindow() {
     height: winH,
     x: Math.max(0, Math.round((screenW - winW) / 2)),
     y: Math.max(0, Math.round((screenH - winH) / 2)),
-    minWidth: 420,
-    minHeight: 540,
-    frame: false,
-    transparent: true,
-    alwaysOnTop: true,
+    minWidth: 720,
+    minHeight: 560,
+    frame: true,
+    transparent: false,
+    alwaysOnTop: false,
     resizable: true,
     hasShadow: true,
+    backgroundColor: '#030b18',
     icon,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      webviewTag: true,
     },
   });
 
+  win.maximize();
   await waitForServer(`http://127.0.0.1:${serverPort}/api/health`);
   await win.loadURL(`http://127.0.0.1:${serverPort}`);
 
