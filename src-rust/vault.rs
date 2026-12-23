@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 static SECRET_RE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)(AIza[0-9A-Za-z\-_]{20,}|sk-[A-Za-z0-9\-_]{16,}|Bearer\s+[A-Za-z0-9\-_.]{12,}|x-sathi-token[:=]\s*\S+)")
+    Regex::new(r"(?i)(AIza[0-9A-Za-z\-_]{20,}|sk-[A-Za-z0-9\-_]{16,}|gsk_[A-Za-z0-9\-_]{16,}|Bearer\s+[A-Za-z0-9\-_.]{12,}|x-sathi-token[:=]\s*\S+)")
         .expect("valid secret regex")
 });
 

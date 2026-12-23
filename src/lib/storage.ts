@@ -117,6 +117,12 @@ export const PROVIDER_DEFAULTS: Record<
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     needsKey: true,
   },
+  groq: {
+    label: 'Groq (Ultra-Fast BYOK)',
+    model: 'llama-3.3-70b-versatile',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    needsKey: true,
+  },
   ollama: {
     label: 'Ollama (Local / Free)',
     model: 'llama3.2',

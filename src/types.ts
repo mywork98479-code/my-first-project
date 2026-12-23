@@ -1,4 +1,4 @@
-export type ProviderId = 'openai' | 'gemini' | 'ollama';
+export type ProviderId = 'openai' | 'gemini' | 'groq' | 'ollama';
 
 export type PersonaId = 'gf-sathi' | 'sathi-pro' | 'funny-bestie' | 'custom';
 

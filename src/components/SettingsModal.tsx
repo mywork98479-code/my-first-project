@@ -602,7 +602,7 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
               <div className="field">
                 <label>AI Provider</label>
                 <div className="provider-tabs">
-                  {(['gemini', 'openai', 'ollama'] as ProviderId[]).map((id) => (
+                  {(['gemini', 'openai', 'groq', 'ollama'] as ProviderId[]).map((id) => (
                     <button
                       key={id}
                       type="button"

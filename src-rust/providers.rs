@@ -80,13 +80,25 @@ pub async fn complete_chat(
         return Ok(text);
     }
 
-    if provider == "openai" && !api_key.is_empty() {
+    if (provider == "openai" || provider == "groq") && !api_key.is_empty() {
         let ep = if base_url.is_empty() {
-            "https://api.openai.com/v1"
+            if provider == "groq" {
+                "https://api.groq.com/openai/v1"
+            } else {
+                "https://api.openai.com/v1"
+            }
         } else {
             &base_url
         };
-        let m = if model.is_empty() { "gpt-4o-mini" } else { &model };
+        let m = if model.is_empty() {
+            if provider == "groq" {
+                "llama-3.3-70b-versatile"
+            } else {
+                "gpt-4o-mini"
+            }
+        } else {
+            &model
+        };
         let mut msgs = vec![json!({ "role": "system", "content": system_prompt })];
         msgs.extend_from_slice(messages);
         let resp = client
