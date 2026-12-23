@@ -1,4 +1,5 @@
 import { apiFetch } from './api';
+import { lipSyncEngine } from './lipSync';
 import { ProviderConfig, VoiceConfig } from '../types';
 
 let currentAudio: HTMLAudioElement | null = null;
@@ -13,6 +14,7 @@ let ttsPlaying = false;
 let queueCallbacks: { onStart?: () => void; onEnd?: () => void } = {};
 
 export function stopSpeaking(): void {
+  lipSyncEngine.stop();
   ttsQueue = [];
   ttsPlaying = false;
   if (currentTtsAbort) {
@@ -127,7 +129,6 @@ export async function speakText(
   // Primary: Edge-TTS Neural Voices (free) or OpenAI TTS
   if (
     config.voice.ttsMode === 'edge' ||
-    config.voice.ttsMode === 'voicestudio' ||
     (config.voice.ttsMode === 'openai' && config.apiKey.trim())
   ) {
     try {
@@ -140,9 +141,7 @@ export async function speakText(
         body: JSON.stringify({
           text: clean,
           mode: config.voice.ttsMode,
-          preset: config.voice.ttsMode === 'voicestudio'
-            ? (config.voice.voicestudioVoice || 'default')
-            : (config.voice.edgePreset || 'swara-sweet'),
+          preset: config.voice.edgePreset || 'swara-sweet',
           apiKey: config.apiKey,
           baseUrl: config.baseUrl,
           openaiVoice: config.voice.openaiVoice,
@@ -156,13 +155,18 @@ export async function speakText(
         const audio = new Audio(url);
         audio.playbackRate = config.voice.rate;
         currentAudio = audio;
-        audio.onplay = () => onStart?.();
+        audio.onplay = () => {
+          lipSyncEngine.startFromText(clean, audio);
+          onStart?.();
+        };
         audio.onended = () => {
+          lipSyncEngine.stop();
           URL.revokeObjectURL(url);
           currentAudio = null;
           onEnd?.();
         };
         audio.onerror = () => {
+          lipSyncEngine.stop();
           URL.revokeObjectURL(url);
           currentAudio = null;
           onEnd?.();
@@ -191,9 +195,18 @@ export async function speakText(
   utterance.rate = config.voice.rate;
   utterance.pitch = config.voice.pitch;
 
-  utterance.onstart = () => onStart?.();
-  utterance.onend = () => onEnd?.();
-  utterance.onerror = () => onEnd?.();
+  utterance.onstart = () => {
+    lipSyncEngine.startFromText(clean);
+    onStart?.();
+  };
+  utterance.onend = () => {
+    lipSyncEngine.stop();
+    onEnd?.();
+  };
+  utterance.onerror = () => {
+    lipSyncEngine.stop();
+    onEnd?.();
+  };
 
   window.speechSynthesis.speak(utterance);
 }
@@ -349,6 +362,55 @@ export function startListening(
   };
 }
 
+export function startWakeWordRecognition(
+  lang: string,
+  phrase: string,
+  onWake: (command?: string) => void,
+  onError: (msg: string) => void
+): SpeechRecognizerHandle | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionInstance;
+    webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+  };
+  const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+  if (!Ctor) return null;
+
+  const rec = new Ctor();
+  rec.lang = lang || 'en-IN';
+  rec.continuous = true;
+  rec.interimResults = true;
+  const target = phrase.trim().toLowerCase();
+
+  rec.onresult = (event: SpeechRecognitionEventLike) => {
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const txt = (event.results[i][0]?.transcript || '').trim();
+      const lower = txt.toLowerCase();
+      if (target && lower.includes(target)) {
+        const after = txt.slice(lower.indexOf(target) + target.length).trim();
+        try { rec.stop(); } catch { /* ignore */ }
+        onWake(after || undefined);
+        return;
+      }
+    }
+  };
+  rec.onerror = (event: { error?: string }) => {
+    if (event.error && event.error !== 'aborted' && event.error !== 'no-speech') {
+      onError(`Wake word error: ${event.error}`);
+    }
+  };
+  try {
+    rec.start();
+  } catch {
+    return null;
+  }
+  return {
+    stop: () => {
+      try { rec.stop(); } catch { /* ignore */ }
+    },
+  };
+}
+
 interface SpeechRecognitionInstance {
   lang: string;
   interimResults: boolean;
@@ -366,77 +428,4 @@ interface SpeechRecognitionEventLike {
     isFinal: boolean;
     0?: { transcript?: string };
   }>;
-}
-
-/**
- * Opt-in hands-free wake phrase detection using the browser/OS SpeechRecognition API.
- * This API may send audio to the browser vendor's recognition service. It is never
- * started unless the user enables it in Settings.
- */
-export function startWakeWordRecognition(
-  language: string,
-  phrase: string,
-  onWake: (command: string) => void,
-  onError: (message: string) => void
-): SpeechRecognizerHandle | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as unknown as {
-    SpeechRecognition?: new () => SpeechRecognitionInstance;
-    webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
-  };
-  const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
-  if (!Ctor) return null;
-
-  const wakePhrase = phrase.trim();
-  if (!wakePhrase) return null;
-  const recognition = new Ctor();
-  let stopped = false;
-  let restartTimer: ReturnType<typeof setTimeout> | undefined;
-  recognition.lang = language;
-  recognition.continuous = true;
-  recognition.interimResults = false;
-
-  recognition.onresult = (event) => {
-    for (let i = event.resultIndex; i < event.results.length; i += 1) {
-      const result = event.results[i];
-      if (!result?.isFinal) continue;
-      const transcript = result[0]?.transcript?.trim() || '';
-      const lowerText = transcript.toLocaleLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
-      const lowerPhrase = wakePhrase.toLocaleLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
-      const phraseAt = lowerText.indexOf(lowerPhrase);
-      if (phraseAt < 0) continue;
-      const command = `${lowerText.slice(0, phraseAt)} ${lowerText.slice(phraseAt + lowerPhrase.length)}`.trim();
-      stopped = true;
-      recognition.stop();
-      onWake(command);
-      return;
-    }
-  };
-  recognition.onerror = (event) => {
-    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-      stopped = true;
-      onError('Wake word needs microphone permission and browser SpeechRecognition support.');
-    }
-  };
-  recognition.onend = () => {
-    if (stopped) return;
-    restartTimer = setTimeout(() => {
-      if (!stopped) {
-        try { recognition.start(); } catch { /* Browser may still be shutting down the previous session. */ }
-      }
-    }, 500);
-  };
-  try {
-    recognition.start();
-  } catch {
-    return null;
-  }
-
-  return {
-    stop: () => {
-      stopped = true;
-      if (restartTimer) clearTimeout(restartTimer);
-      recognition.stop();
-    },
-  };
 }

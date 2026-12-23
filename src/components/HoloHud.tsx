@@ -17,6 +17,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { ChatMessage, EmotionState, ProviderConfig } from '../types';
+import { DEFAULT_AVATAR_SVG, DEFAULT_MALE_AVATAR_SVG } from '../lib/storage';
+import { AssistantState } from './HoloAvatarRig';
+import { VrmHoloStage } from './VrmHoloStage';
 
 interface HoloHudProps {
   config: ProviderConfig;
@@ -88,6 +91,36 @@ export function HoloHud({
 }: HoloHudProps) {
   const [now, setNow] = useState(() => new Date());
   const [chatMinimized, setChatMinimized] = useState(false);
+  const [activeGesture, setActiveGesture] = useState<string | null>(null);
+  const [highlightedAction, setHighlightedAction] = useState<string | null>(null);
+
+  const triggerAction = (action: string, gesture: string, fn: () => void) => {
+    setActiveGesture(gesture);
+    setHighlightedAction(action);
+    fn();
+    setTimeout(() => {
+      setActiveGesture(null);
+      setHighlightedAction(null);
+    }, 1800);
+  };
+
+  const assistantState: AssistantState =
+    backendOk === false
+      ? 'error'
+      : activeGesture
+        ? 'acting'
+        : listening
+          ? 'listening'
+          : streaming
+            ? 'thinking'
+            : speaking
+              ? 'speaking'
+              : 'idle';
+
+  const isDefaultAvatar =
+    !config.avatarDataUrl ||
+    config.avatarDataUrl === DEFAULT_AVATAR_SVG ||
+    config.avatarDataUrl === DEFAULT_MALE_AVATAR_SVG;
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 15000);
@@ -97,13 +130,18 @@ export function HoloHud({
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
-  const statusText = streaming
-    ? 'Thinking...'
-    : listening
-      ? 'Listening...'
-      : speaking
-        ? 'Speaking...'
-        : 'Ready';
+  const statusText =
+    assistantState === 'thinking'
+      ? 'Thinking...'
+      : assistantState === 'listening'
+        ? 'Listening...'
+        : assistantState === 'speaking'
+          ? 'Speaking...'
+          : assistantState === 'acting'
+            ? 'Executing...'
+            : assistantState === 'error'
+              ? 'Offline / Error'
+              : 'Ready';
 
   const readiness = backendOk === false ? 65 : 100;
   const dashOffset = 188.4 - (188.4 * readiness) / 100;
@@ -215,18 +253,15 @@ export function HoloHud({
           <div className={`holo-portal ${speaking ? 'speaking' : ''} ${listening ? 'listening' : ''} ${streaming ? 'thinking' : ''}`}>
             <div className="holo-portal-ring outer" />
             <div className="holo-portal-ring inner" />
-            <div className="holo-avatar-wrap">
-              <img
-                src={config.avatarDataUrl}
-                alt={`${config.companionName || 'Sathi'} AI`}
-                className="holo-avatar-img"
-              />
-              <div className="holo-chest-badge">
-                <InfinityLogo size={20} />
-              </div>
-            </div>
-            <div className="holo-pedestal" />
-            <div className="holo-emotion-tag">{emotion}</div>
+            <VrmHoloStage
+              vrmUrl={config.livePortraitUrl?.endsWith('.vrm') ? config.livePortraitUrl : undefined}
+              state={assistantState}
+              emotion={emotion}
+              gesture={activeGesture}
+              customAvatarUrl={config.avatarDataUrl}
+              isDefaultAvatar={isDefaultAvatar}
+            />
+            <div className="holo-emotion-tag">{assistantState} · {emotion}</div>
           </div>
 
           {messages.length > 0 && (
@@ -297,32 +332,44 @@ export function HoloHud({
             <div className="holo-quick-grid">
               <button
                 type="button"
-                className="holo-quick-btn"
-                onClick={() => onSend('Meri current screen ya topic ko short mein summarize karo.')}
+                className={`holo-quick-btn ${highlightedAction === 'summarize' ? 'holo-highlight' : ''}`}
+                onClick={() =>
+                  triggerAction('summarize', 'point_ui', () =>
+                    onSend('Meri current screen ya topic ko short mein summarize karo.')
+                  )
+                }
               >
                 <FileText size={16} />
                 <span>Summarize This Page</span>
               </button>
               <button
                 type="button"
-                className="holo-quick-btn"
-                onClick={onOpenMemory}
+                className={`holo-quick-btn ${highlightedAction === 'reminder' ? 'holo-highlight' : ''}`}
+                onClick={() => triggerAction('reminder', 'point_ui', onOpenMemory)}
               >
                 <Bell size={16} />
                 <span>Set a Reminder</span>
               </button>
               <button
                 type="button"
-                className="holo-quick-btn"
-                onClick={() => onSend('Aaj ka mera day plan aur top 3 priorities banao.')}
+                className={`holo-quick-btn ${highlightedAction === 'plan' ? 'holo-highlight' : ''}`}
+                onClick={() =>
+                  triggerAction('plan', 'point_ui', () =>
+                    onSend('Aaj ka mera day plan aur top 3 priorities banao.')
+                  )
+                }
               >
                 <Calendar size={16} />
                 <span>Plan My Day</span>
               </button>
               <button
                 type="button"
-                className="holo-quick-btn"
-                onClick={() => onSend('Web par latest AI news search karke batao.')}
+                className={`holo-quick-btn ${highlightedAction === 'search' ? 'holo-highlight' : ''}`}
+                onClick={() =>
+                  triggerAction('search', 'point_ui', () =>
+                    onSend('Web par latest AI news search karke batao.')
+                  )
+                }
               >
                 <Search size={16} />
                 <span>Start a Search</span>

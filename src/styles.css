@@ -1498,3 +1498,37 @@ body,
   border-color: #ef4444;
   background: rgba(239, 68, 68, 0.3);
 }
+
+
+.holo-rig-stage {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  display: grid;
+  place-items: center;
+}
+
+.holo-rig-canvas {
+  position: relative;
+  z-index: 2;
+  width: 260px;
+  height: 260px;
+  filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.45));
+}
+
+.holo-custom-ghost {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 999px;
+  object-fit: cover;
+  opacity: 0.35;
+  z-index: 1;
+  filter: saturate(1.2) drop-shadow(0 0 12px rgba(34, 211, 238, 0.5));
+}
+
+.holo-quick-btn.holo-highlight {
+  border-color: #22d3ee;
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.65);
+  background: rgba(14, 165, 233, 0.25);
+}
