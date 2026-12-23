@@ -90,12 +90,13 @@ pub async fn synthesize_openai_tts(
 
 pub async fn check_voicestudio_health(voicestudio_url: &str) -> Value {
     let root = if voicestudio_url.trim().is_empty() {
-        "http://127.0.0.1:7860"
+        "http://127.0.0.1:3900"
     } else {
         voicestudio_url.trim().trim_end_matches('/')
     };
     let client = reqwest::Client::new();
-    match client.get(format!("{root}/health")).send().await {
+    let discovery = client.get(format!("{root}/.well-known/voicestudio-speech")).send().await;
+    match discovery {
         Ok(res) => json!({ "ok": res.status().is_success(), "url": root }),
         Err(e) => json!({ "ok": false, "url": root, "error": e.to_string() }),
     }
@@ -104,29 +105,29 @@ pub async fn check_voicestudio_health(voicestudio_url: &str) -> Value {
 pub async fn synthesize_voicestudio_tts(
     text: &str,
     voicestudio_url: &str,
-    preset: &str,
+    voice_profile: &str,
 ) -> Result<Vec<u8>, String> {
     let root = if voicestudio_url.trim().is_empty() {
-        "http://127.0.0.1:7860"
+        "http://127.0.0.1:3900"
     } else {
         voicestudio_url.trim().trim_end_matches('/')
     };
     let client = reqwest::Client::new();
-    let payload = json!({
-        "text": text,
-        "voice": preset,
-        "language": "auto"
-    });
-    for suffix in ["/api/tts", "/synthesize", "/v1/audio/speech"] {
-        if let Ok(resp) = client.post(format!("{root}{suffix}")).json(&payload).send().await {
-            if resp.status().is_success() {
-                if let Ok(bytes) = resp.bytes().await {
-                    if !bytes.is_empty() {
-                        return Ok(bytes.to_vec());
-                    }
-                }
-            }
-        }
+    let response = client
+        .post(format!("{root}/v1/audio/speech"))
+        .json(&json!({
+            "model": "omnivoice",
+            "voice": if voice_profile.trim().is_empty() { "default" } else { voice_profile.trim() },
+            "input": text,
+            "response_format": "mp3"
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("VoiceStudio connection failed at {root}: {e}"))?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let body = response.text().await.unwrap_or_default();
+        return Err(format!("VoiceStudio TTS error ({status}): {}", body.chars().take(400).collect::<String>()));
     }
-    Err(format!("VoiceStudio server unreachable at {root}"))
+    response.bytes().await.map(|b| b.to_vec()).map_err(|e| e.to_string())
 }

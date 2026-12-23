@@ -180,7 +180,7 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                 />
                 <div className="avatar-upload-actions">
                   <label className="btn secondary small upload-label">
-                    <Upload size={14} /> Upload Photo (PNG/JPG)
+                    <Upload size={14} /> Upload / Change UI Avatar
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -205,7 +205,7 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                     <RotateCcw size={14} /> Delete / Reset Avatar
                   </button>
                   <p className="muted">
-                    Stored locally in <code>.data/avatar.*</code>. Only upload photos you own or have consent to use.
+                    Preview updates the Sathi UI immediately. Stored locally in <code>.data/avatar.*</code>. Only upload images you own or have consent to use.
                   </p>
                 </div>
               </div>
@@ -394,17 +394,46 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                   <input
                     id="voicestudio-url"
                     type="text"
-                    value={draft.voice.voicestudioUrl || 'http://127.0.0.1:7860'}
+                    value={draft.voice.voicestudioUrl || 'http://127.0.0.1:3900'}
                     onChange={(e) =>
                       setDraft({
                         ...draft,
                         voice: { ...draft.voice, voicestudioUrl: e.target.value },
                       })
                     }
-                    placeholder="http://127.0.0.1:7860"
+                    placeholder="http://127.0.0.1:3900"
+                  />
+                  <p className="muted">Use VoiceStudio's service root (default port 3900), not the /v1 URL. For remote servers, use HTTPS.</p>
+                  <label htmlFor="voicestudio-profile">VoiceStudio voice profile ID</label>
+                  <input
+                    id="voicestudio-profile"
+                    type="text"
+                    value={draft.voice.voicestudioVoice || 'default'}
+                    onChange={(e) => setDraft({ ...draft, voice: { ...draft.voice, voicestudioVoice: e.target.value } })}
+                    placeholder="default or your voice profile ID"
                   />
                 </div>
               )}
+
+              <section className="field wakeword-settings">
+                <label className="toggle-row">
+                  <input
+                    type="checkbox"
+                    checked={draft.wakeWord?.enabled ?? false}
+                    onChange={(e) => setDraft({ ...draft, wakeWord: { ...(draft.wakeWord || { phrase: 'Hey Sathi' }), enabled: e.target.checked } })}
+                  />
+                  <span>Enable hands-free wake word (microphone stays on while enabled)</span>
+                </label>
+                <label htmlFor="wake-phrase">Wake phrase</label>
+                <input
+                  id="wake-phrase"
+                  type="text"
+                  value={draft.wakeWord?.phrase || 'Hey Sathi'}
+                  onChange={(e) => setDraft({ ...draft, wakeWord: { ...(draft.wakeWord || { enabled: false }), phrase: e.target.value } })}
+                  maxLength={48}
+                />
+                <p className="muted">Opt-in only. Browser/OS speech recognition may process audio outside this app. Requires a browser with continuous SpeechRecognition; switch off here or revoke microphone permission to stop.</p>
+              </section>
 
               {draft.voice.ttsMode === 'edge' && (
                 <div className="field">

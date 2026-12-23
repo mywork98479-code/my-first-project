@@ -100,7 +100,7 @@ fn default_tts_preset() -> String {
     "swara-sweet".to_string()
 }
 fn default_voicestudio_url() -> String {
-    "http://127.0.0.1:7860".to_string()
+    "http://127.0.0.1:3900".to_string()
 }
 fn default_openai_url() -> String {
     "https://api.openai.com/v1".to_string()
@@ -270,7 +270,7 @@ async fn get_voice_presets() -> Json<Value> {
 }
 
 async fn voicestudio_status() -> Json<Value> {
-    Json(voice::check_voicestudio_health("http://127.0.0.1:7860").await)
+    Json(voice::check_voicestudio_health("http://127.0.0.1:3900").await)
 }
 
 async fn post_tts(Json(req): Json<TtsReq>) -> Result<Response, (StatusCode, String)> {
@@ -717,7 +717,7 @@ async fn video_engines() -> Json<Value> {
 }
 
 async fn wake_support() -> Json<Value> {
-    Json(json!({ "supported": false, "mode": "call-mode-fallback" }))
+    Json(json!({ "supported": true, "mode": "browser-speechrecognition-opt-in", "note": "Browser recognition support and microphone permission are required." }))
 }
 
 fn build_router(state: AppState) -> Router {

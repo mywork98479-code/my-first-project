@@ -41,6 +41,7 @@ import {
   speakText,
   SpeechRecognizerHandle,
   startListening,
+  startWakeWordRecognition,
   stopSpeaking,
 } from './lib/voice';
 import { SettingsModal } from './components/SettingsModal';
@@ -96,6 +97,8 @@ export function App() {
   }>({});
   const sessionAllowRef = useRef<Set<string>>(new Set());
   const micToggleRef = useRef<() => void>(() => {});
+  const wakeHandleRef = useRef<SpeechRecognizerHandle | null>(null);
+  const sendRef = useRef<(text: string) => void>(() => {});
 
   const abortRef = useRef<AbortController | null>(null);
   const recRef = useRef<SpeechRecognizerHandle | null>(null);
@@ -430,6 +433,32 @@ export function App() {
   };
 
   micToggleRef.current = handleToggleMic;
+  sendRef.current = (text) => { void handleSend(text); };
+
+  useEffect(() => {
+    wakeHandleRef.current?.stop();
+    wakeHandleRef.current = null;
+    if (!config.wakeWord?.enabled || !config.wakeWord.phrase.trim() || streaming || speaking || listening || showSettings) {
+      return;
+    }
+    const wakeHandle = startWakeWordRecognition(
+      config.voice.sttLang,
+      config.wakeWord.phrase,
+      (command) => {
+        wakeHandleRef.current?.stop();
+        wakeHandleRef.current = null;
+        if (command) sendRef.current(command);
+        else micToggleRef.current();
+      },
+      (message) => setError(message)
+    );
+    wakeHandleRef.current = wakeHandle;
+    if (!wakeHandle) setError('Wake phrase is unavailable in this browser. Use Chrome/Edge with SpeechRecognition, or turn wake word off.');
+    return () => {
+      wakeHandle?.stop();
+      if (wakeHandleRef.current === wakeHandle) wakeHandleRef.current = null;
+    };
+  }, [config.wakeWord?.enabled, config.wakeWord?.phrase, config.voice.sttLang, streaming, speaking, listening, showSettings]);
 
   return (
     <div className="app-shell">

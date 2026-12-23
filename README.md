@@ -35,3 +35,7 @@ npm run desktop
 
 ## License
 MIT
+
+## Demo Video
+- [Watch Sathi AI Promo Video (MP4)](docs/demo/sathi-ai-promo.mp4)
+

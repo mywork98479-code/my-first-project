@@ -42,7 +42,7 @@ pub async fn complete_chat(
             &model
         };
         let url = format!(
-            "https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={api_key}"
+            "https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
         );
         let mut contents = Vec::new();
         for msg in messages {
@@ -60,6 +60,7 @@ pub async fn complete_chat(
         });
         let resp = client
             .post(&url)
+            .header("x-goog-api-key", &api_key)
             .json(&body)
             .send()
             .await

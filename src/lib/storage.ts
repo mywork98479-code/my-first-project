@@ -141,6 +141,8 @@ export const DEFAULT_CONFIG: ProviderConfig = {
   voice: {
     enabled: true,
     ttsMode: 'edge',
+    voicestudioUrl: 'http://127.0.0.1:3900',
+    voicestudioVoice: 'default',
     edgePreset: 'swara-sweet',
     browserVoiceName: '',
     openaiVoice: 'nova',
@@ -149,6 +151,7 @@ export const DEFAULT_CONFIG: ProviderConfig = {
     sttLang: 'en-IN',
     voiceSampleName: '',
   },
+  wakeWord: { enabled: false, phrase: 'Hey Sathi' },
   tools: {
     memory: true,
     reminders: true,
@@ -169,10 +172,14 @@ export function loadConfig(): ProviderConfig {
       ...DEFAULT_CONFIG,
       ...parsed,
       voice: { ...DEFAULT_CONFIG.voice, ...(parsed.voice || {}) },
+      wakeWord: { ...DEFAULT_CONFIG.wakeWord, ...(parsed.wakeWord || {}) },
       tools: { ...DEFAULT_CONFIG.tools, ...(parsed.tools || {}) },
     };
     if (merged.provider === 'gemini' && merged.model === 'gemini-2.5-flash') {
       merged.model = DEFAULT_CONFIG.model;
+    }
+    if (!merged.voice.voicestudioUrl || merged.voice.voicestudioUrl === 'http://127.0.0.1:7860') {
+      merged.voice.voicestudioUrl = 'http://127.0.0.1:3900';
     }
     return merged;
   } catch {

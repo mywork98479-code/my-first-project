@@ -29,6 +29,7 @@ export interface VoiceConfig {
   enabled: boolean;
   ttsMode: TtsMode;
   voicestudioUrl?: string;
+  voicestudioVoice?: string;
   edgePreset: EdgeVoicePreset;
   browserVoiceName: string;
   openaiVoice: 'nova' | 'shimmer' | 'alloy' | 'echo' | 'fable' | 'onyx';
@@ -60,6 +61,7 @@ export interface ProviderConfig {
   livePortraitUrl: string;
   memoryPaused: boolean;
   voice: VoiceConfig;
+  wakeWord: { enabled: boolean; phrase: string };
   tools: EnabledTools;
 }
 
