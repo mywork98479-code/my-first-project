@@ -1733,3 +1733,147 @@ body,
   font-weight: 700;
   font-family: monospace;
 }
+
+
+/* ===== Fullscreen Multi-Widget Command Center ===== */
+.holo-main {
+  grid-template-columns: 350px 1fr 265px;
+}
+
+.holo-avatar-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+}
+
+.holo-widget-meta {
+  margin-top: 4px;
+}
+
+.holo-emotion-pill {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(6, 24, 48, 0.9);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  color: #67e8f9;
+}
+
+.holo-mini-windows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.holo-mini-win-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  background: rgba(4, 16, 36, 0.8);
+}
+
+.holo-mini-win-item strong {
+  display: block;
+  font-size: 0.76rem;
+  color: #38bdf8;
+}
+
+.holo-mini-win-item small {
+  display: block;
+  font-size: 0.7rem;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+
+.holo-center-workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: rgba(3, 14, 30, 0.72);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.holo-chat-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.holo-empty-welcome {
+  margin: auto;
+  text-align: center;
+  max-width: 520px;
+}
+
+.holo-empty-welcome h3 {
+  font-size: 1.35rem;
+  color: #f0fbff;
+  margin-bottom: 8px;
+}
+
+.holo-empty-welcome p {
+  font-size: 0.88rem;
+  color: #94a3b8;
+  margin-bottom: 18px;
+}
+
+.holo-starter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.holo-chat-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.holo-bubble {
+  padding: 10px 14px;
+  border-radius: 12px;
+  max-width: 85%;
+  line-height: 1.45;
+  font-size: 0.88rem;
+}
+
+.holo-bubble.user {
+  align-self: flex-end;
+  background: rgba(14, 165, 233, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.holo-bubble.assistant {
+  align-self: flex-start;
+  background: rgba(6, 24, 48, 0.86);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+}
+
+.holo-bubble-role {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #38bdf8;
+  margin-bottom: 3px;
+}
+
+.holo-bubble.user .holo-bubble-role {
+  color: #34d399;
+}
+
+.holo-mini-status-bar {
+  font-size: 0.74rem;
+  color: #7dd3fc;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(6, 24, 48, 0.75);
+  border: 1px solid rgba(34, 211, 238, 0.2);
+}

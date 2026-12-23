@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  Activity,
   Bell,
   Calendar,
-  Compass,
+  Cpu,
   FileSpreadsheet,
   FileText,
   Globe,
@@ -10,10 +11,10 @@ import {
   MessageSquare,
   Mic,
   MicOff,
-  PenTool,
   Search,
   Send,
   Settings,
+  ShieldCheck,
   Square,
   Terminal,
   WifiOff,
@@ -51,33 +52,6 @@ interface HoloHudProps {
   onToggleOfflineMode?: () => void;
 }
 
-function InfinityLogo({ size = 26 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 36"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className="holo-infinity"
-    >
-      <path
-        d="M19 6C11.82 6 6 11.37 6 18C6 24.63 11.82 30 19 30C25.5 30 29.4 24.9 32 18C34.6 11.1 38.5 6 45 6C52.18 6 58 11.37 58 18C58 24.63 52.18 30 45 30C38.5 30 34.6 24.9 32 18C29.4 11.1 25.5 6 19 6Z"
-        stroke="url(#holoGrad)"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-      />
-      <defs>
-        <linearGradient id="holoGrad" x1="6" y1="6" x2="58" y2="30" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#38bdf8" />
-          <stop offset="0.5" stopColor="#22d3ee" />
-          <stop offset="1" stopColor="#0ea5e9" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
-}
-
 export function HoloHud({
   config,
   messages,
@@ -103,14 +77,20 @@ export function HoloHud({
   onToggleOfflineMode,
 }: HoloHudProps) {
   const [now, setNow] = useState(() => new Date());
-  const [chatMinimized, setChatMinimized] = useState(false);
   const [activeGesture, setActiveGesture] = useState<string | null>(null);
   const [highlightedAction, setHighlightedAction] = useState<string | null>(null);
   const [workspaceTab, setWorkspaceTab] = useState<'assistant' | 'browser' | 'terminal'>('assistant');
+  const [miniTaskStatus, setMiniTaskStatus] = useState('All systems nominal · Ready for commands');
 
-  const triggerAction = (action: string, gesture: string, fn: () => void) => {
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  const triggerAction = (action: string, gesture: string, label: string, fn: () => void) => {
     setActiveGesture(gesture);
     setHighlightedAction(action);
+    setMiniTaskStatus(`Executing: ${label}`);
     fn();
     setTimeout(() => {
       setActiveGesture(null);
@@ -136,43 +116,23 @@ export function HoloHud({
     config.avatarDataUrl === DEFAULT_AVATAR_SVG ||
     config.avatarDataUrl === DEFAULT_MALE_AVATAR_SVG;
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 15000);
-    return () => clearInterval(t);
-  }, []);
-
   const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-
-  const statusText =
-    assistantState === 'thinking'
-      ? 'Thinking...'
-      : assistantState === 'listening'
-        ? 'Listening...'
-        : assistantState === 'speaking'
-          ? 'Speaking...'
-          : assistantState === 'acting'
-            ? 'Executing...'
-            : assistantState === 'error'
-              ? 'Offline / Error'
-              : 'Ready';
-
-  const readiness = backendOk === false ? 65 : 100;
-  const dashOffset = 188.4 - (188.4 * readiness) / 100;
+  const readiness = backendOk === false ? 70 : 100;
 
   return (
     <div className="holo-root">
       <div className="holo-grid-bg" />
 
-      {/* Top HUD Header */}
+      {/* Top Command Header */}
       <header className="holo-topbar">
         <div className="holo-brand">
           <div className="holo-brand-badge">
-            <InfinityLogo size={32} />
+            <Cpu size={20} color="#22d3ee" />
           </div>
           <div>
-            <div className="holo-title">{config.companionName || 'Sathi'} AI</div>
-            <div className="holo-subtitle">Your Smart Companion</div>
+            <div className="holo-title">{config.companionName || 'Sathi'} AI Command Center</div>
+            <div className="holo-subtitle">Standalone Fullscreen Assistant · {config.provider} ({config.model})</div>
           </div>
         </div>
 
@@ -189,7 +149,7 @@ export function HoloHud({
             className={`holo-tab-pill ${workspaceTab === 'browser' ? 'active' : ''}`}
             onClick={() => setWorkspaceTab('browser')}
           >
-            <Globe size={14} /> Browser
+            <Globe size={14} /> Inbuilt Browser
           </button>
           <button
             type="button"
@@ -212,12 +172,6 @@ export function HoloHud({
               <span>{offlineMode ? 'Offline Local' : isOnline ? 'Online' : 'Offline'}</span>
             </button>
           )}
-          {!onToggleOfflineMode && (
-            <div className="holo-status-pill">
-              <span className={`holo-dot ${isOnline ? 'online' : 'offline'}`} />
-              <span>{isOnline ? 'Online' : 'Offline'}</span>
-            </div>
-          )}
           <div className="holo-clock">
             <div className="holo-time">{timeStr}</div>
             <div className="holo-date">{dateStr}</div>
@@ -237,81 +191,11 @@ export function HoloHud({
         </div>
       </header>
 
-      {/* Main Standalone Workspace / HUD Stage */}
-      {workspaceTab === 'browser' ? (
-        <InbuiltBrowser
-          onAskAboutUrl={(q) => {
-            setWorkspaceTab('assistant');
-            onSend(q);
-          }}
-        />
-      ) : workspaceTab === 'terminal' ? (
-        <InbuiltTerminal />
-      ) : (
+      {/* Multi-Widget Jarvis-Style Command Grid */}
       <div className="holo-main">
-        {/* Left Column */}
+        {/* Left Column: 3D Avatar Widget + Small Live Work Status Windows */}
         <aside className="holo-col holo-left">
-          <div className="holo-card holo-identity">
-            <div className="holo-ring-emblem">
-              <InfinityLogo size={30} />
-            </div>
-            <div>
-              <div className="holo-card-title">I&apos;m {config.companionName || 'Sathi'} AI</div>
-              <div className="holo-card-sub">Always here to help you!</div>
-            </div>
-          </div>
-
-          <div className="holo-card holo-menu-list">
-            <button
-              type="button"
-              className="holo-menu-item"
-              onClick={() => onSend('Aaj tum meri kis tarah help kar sakti ho?')}
-            >
-              <span className="holo-menu-icon"><MessageSquare size={16} /></span>
-              <span>
-                <strong>Ask Anything</strong>
-                <small>Get instant answers</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="holo-menu-item"
-              onClick={onOpenMemory}
-            >
-              <span className="holo-menu-icon"><Calendar size={16} /></span>
-              <span>
-                <strong>Plan &amp; Organize</strong>
-                <small>Tasks, reminders, goals</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="holo-menu-item"
-              onClick={() => onSend('Ek creative doc ya idea outline banao.')}
-            >
-              <span className="holo-menu-icon"><PenTool size={16} /></span>
-              <span>
-                <strong>Create</strong>
-                <small>Docs, ideas, content</small>
-              </span>
-            </button>
-            <button
-              type="button"
-              className="holo-menu-item"
-              onClick={onOpenWorkflows}
-            >
-              <span className="holo-menu-icon"><Compass size={16} /></span>
-              <span>
-                <strong>Explore</strong>
-                <small>Excel, workflows, search</small>
-              </span>
-            </button>
-          </div>
-        </aside>
-
-        {/* Center Avatar Stage (No Blue Circles) */}
-        <section className="holo-center">
-          <div className={`holo-portal ${speaking ? 'speaking' : ''} ${listening ? 'listening' : ''} ${streaming ? 'thinking' : ''}`}>
+          <div className="holo-card holo-avatar-widget">
             <VrmHoloStage
               vrmUrl={config.livePortraitUrl?.endsWith('.vrm') ? config.livePortraitUrl : undefined}
               state={assistantState}
@@ -320,31 +204,72 @@ export function HoloHud({
               customAvatarUrl={config.avatarDataUrl}
               isDefaultAvatar={isDefaultAvatar}
             />
-            <div className="holo-emotion-tag">{assistantState} · {emotion}</div>
+            <div className="holo-widget-meta">
+              <span className="holo-emotion-pill">{assistantState.toUpperCase()} · {emotion}</span>
+            </div>
           </div>
 
-          {messages.length > 0 && (
-            <div className={`holo-chat-overlay ${chatMinimized ? 'minimized' : ''}`}>
-              <div className="holo-chat-head">
-                <span>Live Conversation ({messages.length})</span>
-                <button
-                  type="button"
-                  className="holo-mini-btn"
-                  onClick={() => setChatMinimized((v) => !v)}
-                >
-                  {chatMinimized ? 'Expand' : 'Hide'}
-                </button>
-              </div>
-              {!chatMinimized && (
-                <div className="holo-chat-feed">
-                  {messages.slice(-6).map((m) => (
-                    <div key={m.id} className={`holo-msg ${m.role}`}>
-                      <span className="holo-msg-role">
-                        {m.role === 'user' ? 'You' : config.companionName || 'Sathi'}
-                      </span>
-                      <span className="holo-msg-text">
+          <div className="holo-card holo-mini-windows">
+            <div className="holo-quick-head">
+              <Activity size={14} /> <span>Live Work Windows</span>
+            </div>
+            <div className="holo-mini-win-item">
+              <strong>Active Worker</strong>
+              <small>{miniTaskStatus}</small>
+            </div>
+            <div className="holo-mini-win-item">
+              <strong>Voice &amp; Lip-Sync</strong>
+              <small>{config.voice.ttsMode} · {siriMode ? 'Siri Continuous ON' : 'Push-to-Talk'}</small>
+            </div>
+            <div className="holo-mini-win-item">
+              <strong>Safety &amp; Sandbox</strong>
+              <small><ShieldCheck size={11} style={{ display: 'inline' }} /> Approval Guard · Path Sandbox</small>
+            </div>
+          </div>
+        </aside>
+
+        {/* Center Main Workspace: Chat / Browser / Terminal */}
+        <section className="holo-center-workspace">
+          {workspaceTab === 'browser' ? (
+            <InbuiltBrowser
+              onAskAboutUrl={(q) => {
+                setWorkspaceTab('assistant');
+                onSend(q);
+              }}
+              onTaskStatus={setMiniTaskStatus}
+            />
+          ) : workspaceTab === 'terminal' ? (
+            <InbuiltTerminal />
+          ) : (
+            <div className="holo-chat-panel">
+              {messages.length === 0 ? (
+                <div className="holo-empty-welcome">
+                  <h3>Namaste! Main {config.companionName || 'Sathi'} AI hoon.</h3>
+                  <p>
+                    Boliye ya likhiye — main PC apps, Hinglish browser automation, Excel summaries, aur coding tasks handle kar sakti hoon.
+                  </p>
+                  <div className="holo-starter-chips">
+                    <button type="button" className="holo-quick-btn" onClick={() => onSend('Aaj ke top 3 productivity tips do Hinglish me.')}>
+                      <Zap size={14} /> Productivity Tips
+                    </button>
+                    <button type="button" className="holo-quick-btn" onClick={() => setWorkspaceTab('browser')}>
+                      <Globe size={14} /> Open Inbuilt Browser
+                    </button>
+                    <button type="button" className="holo-quick-btn" onClick={() => setWorkspaceTab('terminal')}>
+                      <Terminal size={14} /> Open Workspace Terminal
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="holo-chat-scroll">
+                  {messages.map((m) => (
+                    <div key={m.id} className={`holo-bubble ${m.role}`}>
+                      <div className="holo-bubble-role">
+                        {m.role === 'user' ? 'You' : config.companionName || 'Sathi AI'}
+                      </div>
+                      <div className="holo-bubble-body">
                         {m.content || (streaming && m.role === 'assistant' ? 'Thinking...' : '')}
-                      </span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -353,91 +278,66 @@ export function HoloHud({
           )}
         </section>
 
-        {/* Right Column */}
+        {/* Right Column: Readiness + Quick Actions */}
         <aside className="holo-col holo-right">
           <div className="holo-card holo-companion-card">
-            <div className="holo-companion-info">
-              <div className="holo-card-title">Your AI Companion</div>
+            <div>
+              <div className="holo-card-title">System Status</div>
               <ul className="holo-check-list">
-                <li><span>✓</span> Smart</li>
-                <li><span>✓</span> Personalized</li>
-                <li><span>✓</span> Always On</li>
+                <li><span>✓</span> Brain: {offlineMode ? 'Ollama Local' : config.provider}</li>
+                <li><span>✓</span> Memory: Persistent SQLite</li>
+                <li><span>✓</span> Readiness: {readiness}%</li>
               </ul>
-            </div>
-            <div className="holo-gauge">
-              <svg width="76" height="76" viewBox="0 0 76 76">
-                <circle cx="38" cy="38" r="30" className="holo-gauge-track" />
-                <circle
-                  cx="38"
-                  cy="38"
-                  r="30"
-                  className="holo-gauge-fill"
-                  strokeDasharray="188.4"
-                  strokeDashoffset={dashOffset}
-                />
-              </svg>
-              <div className="holo-gauge-label">
-                <strong>{readiness}%</strong>
-                <span>Ready</span>
-              </div>
             </div>
           </div>
 
           <div className="holo-card holo-quick-card">
             <div className="holo-quick-head">
-              <Zap size={14} />
-              <span>Quick Actions</span>
+              <Zap size={14} /> <span>Quick Actions</span>
             </div>
             <div className="holo-quick-grid">
               <button
                 type="button"
                 className={`holo-quick-btn ${highlightedAction === 'summarize' ? 'holo-highlight' : ''}`}
                 onClick={() =>
-                  triggerAction('summarize', 'point_ui', () =>
+                  triggerAction('summarize', 'point_ui', 'Summarize Page', () =>
                     onSend('Meri current screen ya topic ko short mein summarize karo.')
                   )
                 }
               >
-                <FileText size={16} />
-                <span>Summarize This Page</span>
+                <FileText size={16} /> <span>Summarize Page</span>
               </button>
               <button
                 type="button"
                 className={`holo-quick-btn ${highlightedAction === 'reminder' ? 'holo-highlight' : ''}`}
-                onClick={() => triggerAction('reminder', 'point_ui', onOpenMemory)}
+                onClick={() => triggerAction('reminder', 'point_ui', 'Set Reminder', onOpenMemory)}
               >
-                <Bell size={16} />
-                <span>Set a Reminder</span>
+                <Bell size={16} /> <span>Set Reminder</span>
               </button>
               <button
                 type="button"
                 className={`holo-quick-btn ${highlightedAction === 'plan' ? 'holo-highlight' : ''}`}
                 onClick={() =>
-                  triggerAction('plan', 'point_ui', () =>
+                  triggerAction('plan', 'point_ui', 'Plan My Day', () =>
                     onSend('Aaj ka mera day plan aur top 3 priorities banao.')
                   )
                 }
               >
-                <Calendar size={16} />
-                <span>Plan My Day</span>
+                <Calendar size={16} /> <span>Plan My Day</span>
               </button>
               <button
                 type="button"
                 className={`holo-quick-btn ${highlightedAction === 'search' ? 'holo-highlight' : ''}`}
                 onClick={() =>
-                  triggerAction('search', 'point_ui', () =>
-                    onSend('Web par latest AI news search karke batao.')
-                  )
+                  triggerAction('search', 'point_ui', 'Browser Search', () => setWorkspaceTab('browser'))
                 }
               >
-                <Search size={16} />
-                <span>Start a Search</span>
+                <Search size={16} /> <span>AI Browser</span>
               </button>
             </div>
           </div>
         </aside>
       </div>
-      )}
 
       {/* Bottom Command Bar */}
       <footer className="holo-bottom-bar">
@@ -445,7 +345,7 @@ export function HoloHud({
           <div className={`holo-eq ${streaming || speaking || listening ? 'active' : ''}`}>
             <span /><span /><span /><span /><span />
           </div>
-          <span>{statusText}</span>
+          <span>{assistantState.toUpperCase()}</span>
         </div>
 
         <form
@@ -484,7 +384,7 @@ export function HoloHud({
             type="text"
             value={input}
             onChange={(e) => onInputChange(e.target.value)}
-            placeholder={`Ask ${config.companionName || 'Sathi'} anything...`}
+            placeholder={`Ask ${config.companionName || 'Sathi'} anything (Hinglish / English)...`}
           />
           {streaming ? (
             <button type="button" className="holo-send-btn stop" onClick={onStopStream} aria-label="Stop">
@@ -498,7 +398,6 @@ export function HoloHud({
         </form>
 
         <div className="holo-side-pill right">
-          <InfinityLogo size={20} />
           <span>Powered by Sathi AI</span>
         </div>
       </footer>

@@ -113,8 +113,23 @@ async function createWindow() {
   });
 
   win.maximize();
-  await waitForServer(`http://127.0.0.1:${serverPort}/api/health`);
-  await win.loadURL(`http://127.0.0.1:${serverPort}`);
+  await win.loadURL(
+    'data:text/html;charset=utf-8,' +
+      encodeURIComponent(
+        '<html><body style="margin:0;background:#030b18;color:#7dd3fc;display:flex;align-items:center;justify-content:center;height:100vh;font-family:Segoe UI,sans-serif"><div><h2>Sathi AI starting...</h2><p>Connecting to local backend...</p></div></body></html>'
+      )
+  );
+  try {
+    await waitForServer(`http://127.0.0.1:${serverPort}/api/health`, 120);
+    await win.loadURL(`http://127.0.0.1:${serverPort}`);
+  } catch (err) {
+    await win.loadURL(
+      'data:text/html;charset=utf-8,' +
+        encodeURIComponent(
+          `<html><body style="margin:0;background:#030b18;color:#fca5a5;padding:40px;font-family:Segoe UI,sans-serif"><h2>Backend failed to start on port ${serverPort}</h2><pre>${String(err)}</pre></body></html>`
+        )
+    );
+  }
 
   win.on('close', (e) => {
     if (!app.isQuiting) {
