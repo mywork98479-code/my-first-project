@@ -58,13 +58,35 @@ impl AppConfig {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| "llama3.2".to_string());
 
+        let dist_dir = [
+            PathBuf::from("dist"),
+            env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().and_then(|p| p.parent()).and_then(|p| p.parent()).map(|r| r.join("dist")))
+                .unwrap_or_else(|| PathBuf::from("dist")),
+        ]
+        .into_iter()
+        .find(|p| p.join("index.html").exists())
+        .unwrap_or_else(|| PathBuf::from("dist"));
+
+        let mcp_servers_path = [
+            PathBuf::from("mcp_servers.json"),
+            env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().and_then(|p| p.parent()).and_then(|p| p.parent()).map(|r| r.join("mcp_servers.json")))
+                .unwrap_or_else(|| PathBuf::from("mcp_servers.json")),
+        ]
+        .into_iter()
+        .find(|p| p.exists())
+        .unwrap_or_else(|| PathBuf::from("mcp_servers.json"));
+
         Self {
             port,
             api_token,
             data_dir,
             workspace_dir,
-            dist_dir: PathBuf::from("dist"),
-            mcp_servers_path: PathBuf::from("mcp_servers.json"),
+            dist_dir,
+            mcp_servers_path,
             ollama_url,
             ollama_model,
         }

@@ -17,7 +17,7 @@ use axum::{
     middleware::{self, Next},
     response::{
         sse::{Event, KeepAlive, Sse},
-        IntoResponse, Response,
+        Response,
     },
     routing::{delete, get, post, put},
     Json, Router,

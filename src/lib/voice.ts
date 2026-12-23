@@ -195,6 +195,15 @@ export async function speakText(
   utterance.rate = config.voice.rate;
   utterance.pitch = config.voice.pitch;
 
+  let finished = false;
+  const finishOnce = () => {
+    if (finished) return;
+    finished = true;
+    lipSyncEngine.stop();
+    onEnd?.();
+  };
+  const safetyTimer = window.setTimeout(finishOnce, Math.min(30000, Math.max(4000, clean.length * 110)));
+
   utterance.onstart = () => {
     lipSyncEngine.startFromText(clean);
     onStart?.();
@@ -206,12 +215,12 @@ export async function speakText(
     }
   };
   utterance.onend = () => {
-    lipSyncEngine.stop();
-    onEnd?.();
+    window.clearTimeout(safetyTimer);
+    finishOnce();
   };
   utterance.onerror = () => {
-    lipSyncEngine.stop();
-    onEnd?.();
+    window.clearTimeout(safetyTimer);
+    finishOnce();
   };
 
   window.speechSynthesis.speak(utterance);

@@ -58,13 +58,25 @@ pub async fn complete_chat(
             "systemInstruction": { "parts": [{ "text": system_prompt }] },
             "contents": contents
         });
-        let resp = client
+        let resp = match client
             .post(&url)
             .header("x-goog-api-key", &api_key)
             .json(&body)
             .send()
             .await
-            .map_err(|e| redact_secrets(&e.to_string()))?;
+        {
+            Ok(r) => r,
+            Err(_) => {
+                return complete_local_ollama(
+                    &client,
+                    messages,
+                    system_prompt,
+                    default_ollama_url,
+                    default_ollama_model,
+                )
+                .await;
+            }
+        };
         let status = resp.status();
         let data: Value = resp
             .json()
@@ -101,13 +113,25 @@ pub async fn complete_chat(
         };
         let mut msgs = vec![json!({ "role": "system", "content": system_prompt })];
         msgs.extend_from_slice(messages);
-        let resp = client
+        let resp = match client
             .post(format!("{ep}/chat/completions"))
             .bearer_auth(&api_key)
             .json(&json!({ "model": m, "messages": msgs }))
             .send()
             .await
-            .map_err(|e| redact_secrets(&e.to_string()))?;
+        {
+            Ok(r) => r,
+            Err(_) => {
+                return complete_local_ollama(
+                    &client,
+                    messages,
+                    system_prompt,
+                    default_ollama_url,
+                    default_ollama_model,
+                )
+                .await;
+            }
+        };
         let status = resp.status();
         let data: Value = resp
             .json()
@@ -134,6 +158,16 @@ pub async fn complete_chat(
     } else {
         &model
     };
+    complete_local_ollama(&client, messages, system_prompt, ep, m).await
+}
+
+async fn complete_local_ollama(
+    client: &reqwest::Client,
+    messages: &[Value],
+    system_prompt: &str,
+    ep: &str,
+    m: &str,
+) -> Result<String, String> {
     let mut msgs = vec![json!({ "role": "system", "content": system_prompt })];
     msgs.extend_from_slice(messages);
 
@@ -142,7 +176,7 @@ pub async fn complete_chat(
         .json(&json!({ "model": m, "messages": msgs, "stream": false }))
         .send()
         .await
-        .map_err(|e| format!("Ollama unreachable ({ep}): {e}"))?;
+        .map_err(|e| format!("Offline local Ollama unreachable ({ep}): {e}"))?;
     let status = resp.status();
     let data: Value = resp.json().await.map_err(|e| e.to_string())?;
     if !status.is_success() {
