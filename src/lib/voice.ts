@@ -343,7 +343,7 @@ export function startListening(
             }
             if ((speechDetected && now - lastSpeechAt >= 1100) || now - startedAt >= 14000) {
               stopped = true;
-              if (recorder.state !== 'inactive') recorder.stop();
+              recorder.stop();
             }
           }, 80);
         } catch {
