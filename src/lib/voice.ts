@@ -274,6 +274,7 @@ export function startListening(
         recorder = new MediaRecorder(mediaStream);
         let vadTimer = 0;
         let vadCtx: AudioContext | null = null;
+        let speechDetected = false;
 
         recorder.ondataavailable = (ev) => {
           if (ev.data.size > 0) chunks.push(ev.data);
@@ -286,7 +287,7 @@ export function startListening(
           }
           stream?.getTracks().forEach((t) => t.stop());
           const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' });
-          if (blob.size < 200) {
+          if (blob.size < 200 || !speechDetected) {
             onEnd();
             return;
           }
@@ -315,7 +316,7 @@ export function startListening(
           }
         };
 
-        // Automatic VAD silence detection -> auto-send on 1.1s pause after speech
+        // Adaptive sensitive VAD silence detection -> auto-send on 950ms pause after speech
         try {
           vadCtx = new AudioContext();
           const src = vadCtx.createMediaStreamSource(mediaStream);
@@ -323,7 +324,8 @@ export function startListening(
           analyser.fftSize = 512;
           src.connect(analyser);
           const buf = new Uint8Array(analyser.fftSize);
-          let speechDetected = false;
+          let noiseFloor = 0.002;
+          let samples = 0;
           let lastSpeechAt = performance.now();
           const startedAt = performance.now();
 
@@ -337,21 +339,31 @@ export function startListening(
             }
             const rms = Math.sqrt(sumSq / buf.length);
             const now = performance.now();
-            if (rms > 0.018) {
-              speechDetected = true;
+            samples++;
+            if (samples <= 4 && !speechDetected) {
+              noiseFloor = (noiseFloor * (samples - 1) + rms) / samples;
+            }
+            const threshold = Math.max(0.0045, Math.min(0.015, noiseFloor * 2.4));
+
+            if (rms > threshold) {
+              if (!speechDetected) {
+                speechDetected = true;
+                onInterim('Voice detected... (bolte hi auto-send hoga)');
+              }
               lastSpeechAt = now;
             }
-            if ((speechDetected && now - lastSpeechAt >= 1100) || now - startedAt >= 14000) {
+            if ((speechDetected && now - lastSpeechAt >= 950) || now - startedAt >= 12000) {
               stopped = true;
               recorder.stop();
             }
           }, 80);
         } catch {
           // Fallback if AudioContext is blocked
+          speechDetected = true;
         }
 
-        recorder.start(250);
-        onInterim('Listening... (bolte hi auto-send hoga)');
+        recorder.start(200);
+        onInterim('Listening... (boliye, main sun rahi hoon)');
       })
       .catch((err) => {
         onError(`Mic permission error: ${err instanceof Error ? err.message : String(err)}`);

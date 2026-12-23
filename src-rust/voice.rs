@@ -146,7 +146,7 @@ pub async fn transcribe_audio(
     }
     let key = api_key.trim();
     if key.is_empty() {
-        return json!({ "ok": false, "error": "Add Groq, OpenAI, or Gemini API key in Settings for Electron mic STT." });
+        return transcribe_local_windows_sapi(audio_bytes);
     }
     let client = reqwest::Client::new();
     let prov = provider.trim().to_lowercase();
@@ -214,6 +214,71 @@ pub async fn transcribe_audio(
                 json!({ "ok": true, "text": text })
             } else {
                 json!({ "ok": false, "error": format!("STT failed: {data}") })
+            }
+        }
+        Err(e) => json!({ "ok": false, "error": e.to_string() }),
+    }
+}
+
+
+fn find_ffmpeg_exe() -> Option<String> {
+    if std::process::Command::new("ffmpeg").arg("-version").output().is_ok() {
+        return Some("ffmpeg".to_string());
+    }
+    let venv_glob = Path::new(r"C:\Users\king\.gemini\antigravity\scratch\sathi-ai\.venv\Lib\site-packages\imageio_ffmpeg\binaries");
+    if let Ok(entries) = std::fs::read_dir(venv_glob) {
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.extension().and_then(|s| s.to_str()) == Some("exe") {
+                return Some(p.to_string_lossy().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn transcribe_local_windows_sapi(audio_bytes: &[u8]) -> Value {
+    let Some(ffmpeg) = find_ffmpeg_exe() else {
+        return json!({ "ok": false, "error": "No cloud STT key or local ffmpeg found for offline STT." });
+    };
+    let tmp = std::env::temp_dir();
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let in_path = tmp.join(format!("sathi_in_{id}.webm"));
+    let wav_path = tmp.join(format!("sathi_out_{id}.wav"));
+
+    if std::fs::write(&in_path, audio_bytes).is_err() {
+        return json!({ "ok": false, "error": "Failed to write temp audio" });
+    }
+
+    let conv = std::process::Command::new(ffmpeg)
+        .args(["-y", "-i"])
+        .arg(&in_path)
+        .args(["-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le"])
+        .arg(&wav_path)
+        .output();
+    let _ = std::fs::remove_file(&in_path);
+
+    if !conv.map(|o| o.status.success()).unwrap_or(false) || !wav_path.exists() {
+        let _ = std::fs::remove_file(&wav_path);
+        return json!({ "ok": false, "error": "Audio conversion failed for local STT" });
+    }
+
+    let ps_cmd = format!(
+        "Add-Type -AssemblyName System.Speech; $r = New-Object System.Speech.Recognition.SpeechRecognitionEngine; $r.LoadGrammar((New-Object System.Speech.Recognition.DictationGrammar)); $r.SetInputToWaveFile('{}'); $res = $r.Recognize(); $r.Dispose(); if ($res) {{ $res.Text }}",
+        wav_path.to_string_lossy().replace('\'', "''")
+    );
+    let out = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-Command", &ps_cmd])
+        .output();
+    let _ = std::fs::remove_file(&wav_path);
+
+    match out {
+        Ok(o) => {
+            let text = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            if !text.is_empty() {
+                json!({ "ok": true, "text": text, "engine": "windows-sapi-offline" })
+            } else {
+                json!({ "ok": false, "error": "Awaaz samajh nahi aayi — thoda clear ya loud boliye (ya Groq/Gemini key add karein)." })
             }
         }
         Err(e) => json!({ "ok": false, "error": e.to_string() }),

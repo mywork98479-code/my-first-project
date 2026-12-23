@@ -1994,3 +1994,13 @@ body,
   background: conic-gradient(from 0deg, rgba(0, 229, 255, 0.42) 0deg, transparent 70deg);
   animation: holoSpin 3.2s linear infinite;
 }
+
+
+.holo-video-avatar {
+  width: 310px;
+  height: 310px;
+  object-fit: cover;
+  border-radius: 26px;
+  border: 2px solid rgba(0, 229, 255, 0.65);
+  box-shadow: 0 0 24px rgba(0, 229, 255, 0.35);
+}

@@ -29,7 +29,13 @@ export function HoloAvatarRig({
   emotionRef.current = emotion;
   gestureRef.current = gesture;
 
+  const isVideoAvatar = Boolean(
+    customAvatarUrl &&
+      (/\.mp4|\.webm|ext=mp4|ext=webm|data:video\//i.test(customAvatarUrl))
+  );
+
   useEffect(() => {
+    if (isVideoAvatar) return;
     const src = !isDefaultAvatar && customAvatarUrl ? customAvatarUrl : '/sathi-avatar.jpg';
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -233,7 +239,18 @@ export function HoloAvatarRig({
 
   return (
     <div className="holo-rig-stage">
-      <canvas ref={canvasRef} width={360} height={360} className="holo-rig-canvas" />
+      {isVideoAvatar && customAvatarUrl ? (
+        <video
+          src={customAvatarUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="holo-video-avatar"
+        />
+      ) : (
+        <canvas ref={canvasRef} width={360} height={360} className="holo-rig-canvas" />
+      )}
     </div>
   );
 }

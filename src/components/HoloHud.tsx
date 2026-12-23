@@ -200,7 +200,13 @@ export function HoloHud({
         <aside className="holo-col holo-left">
           <div className="holo-card holo-avatar-widget">
             <VrmHoloStage
-              vrmUrl={config.livePortraitUrl?.endsWith('.vrm') ? config.livePortraitUrl : undefined}
+              vrmUrl={
+                config.avatarDataUrl?.includes('ext=vrm') || config.avatarDataUrl?.includes('ext=glb')
+                  ? config.avatarDataUrl
+                  : config.livePortraitUrl?.endsWith('.vrm') || config.livePortraitUrl?.endsWith('.glb')
+                    ? config.livePortraitUrl
+                    : undefined
+              }
               state={assistantState}
               emotion={emotion}
               gesture={activeGesture}

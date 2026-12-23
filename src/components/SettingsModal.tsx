@@ -180,10 +180,10 @@ export function SettingsModal({ config, onSave, onClose }: SettingsModalProps) {
                 />
                 <div className="avatar-upload-actions">
                   <label className="btn secondary small upload-label">
-                    <Upload size={14} /> Upload Photo (PNG/JPG)
+                    <Upload size={14} /> Upload Avatar (PNG / Video / 3D GLB / ZIP)
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/webp"
+                      accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,.zip,.vrm,.glb,application/zip"
                       hidden
                       onChange={handleAvatarUpload}
                     />

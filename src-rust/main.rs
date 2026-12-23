@@ -345,11 +345,23 @@ async fn voice_stt(
         }
     }
 
-    if api_key.trim().is_empty() && !provider.trim().is_empty() {
-        if let Some(sec) = state.vault.get_secret(&provider) {
-            api_key = sec.api_key;
-            if base_url.trim().is_empty() {
-                base_url = sec.base_url;
+    if api_key.trim().is_empty() {
+        let candidates = [
+            provider.clone(),
+            "groq".to_string(),
+            "openai".to_string(),
+            "gemini".to_string(),
+        ];
+        for cand in candidates {
+            if !cand.trim().is_empty() {
+                if let Some(sec) = state.vault.get_secret(&cand) {
+                    provider = cand;
+                    api_key = sec.api_key;
+                    if base_url.trim().is_empty() {
+                        base_url = sec.base_url;
+                    }
+                    break;
+                }
             }
         }
     }
@@ -393,12 +405,20 @@ async fn upload_avatar(
 ) -> Result<Json<Value>, (StatusCode, String)> {
     while let Some(field) = multipart.next_field().await.map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))? {
         if field.name() == Some("file") {
+            let fname = field.file_name().unwrap_or("avatar.png").to_string();
             let data = field.bytes().await.map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
-            let saved = avatar::save_uploaded_avatar(&state.cfg.data_dir, &data)
+            let saved = avatar::save_uploaded_avatar(&state.cfg.data_dir, &data, &fname)
                 .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+            let ext = saved.extension().and_then(|s| s.to_str()).unwrap_or("png").to_string();
+            let kind = match ext.as_str() {
+                "mp4" | "webm" => "video",
+                "vrm" | "glb" => "vrm",
+                _ => "image",
+            };
             return Ok(Json(json!({
                 "ok": true,
-                "url": "/api/avatar/current",
+                "url": format!("/api/avatar/current?ext={ext}&t={}", chrono::Utc::now().timestamp_millis()),
+                "kind": kind,
                 "filename": saved.file_name().and_then(|s| s.to_str()).unwrap_or("avatar.png")
             })));
         }
@@ -412,6 +432,9 @@ async fn current_avatar(State(state): State<AppState>) -> Result<Response, Statu
     let mime = match path.extension().and_then(|s| s.to_str()) {
         Some("jpg") => "image/jpeg",
         Some("webp") => "image/webp",
+        Some("mp4") => "video/mp4",
+        Some("webm") => "video/webm",
+        Some("vrm") | Some("glb") => "model/gltf-binary",
         _ => "image/png",
     };
     let mut resp = Response::new(Body::from(bytes));
