@@ -272,10 +272,18 @@ export function startListening(
         }
         stream = mediaStream;
         recorder = new MediaRecorder(mediaStream);
+        let vadTimer = 0;
+        let vadCtx: AudioContext | null = null;
+
         recorder.ondataavailable = (ev) => {
           if (ev.data.size > 0) chunks.push(ev.data);
         };
         recorder.onstop = async () => {
+          if (vadTimer) window.clearInterval(vadTimer);
+          if (vadCtx) {
+            void vadCtx.close().catch(() => {});
+            vadCtx = null;
+          }
           stream?.getTracks().forEach((t) => t.stop());
           const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' });
           if (blob.size < 200) {
@@ -306,8 +314,44 @@ export function startListening(
             onEnd();
           }
         };
-        recorder.start();
-        onInterim('Recording... tap Mic again to send');
+
+        // Automatic VAD silence detection -> auto-send on 1.1s pause after speech
+        try {
+          vadCtx = new AudioContext();
+          const src = vadCtx.createMediaStreamSource(mediaStream);
+          const analyser = vadCtx.createAnalyser();
+          analyser.fftSize = 512;
+          src.connect(analyser);
+          const buf = new Uint8Array(analyser.fftSize);
+          let speechDetected = false;
+          let lastSpeechAt = performance.now();
+          const startedAt = performance.now();
+
+          vadTimer = window.setInterval(() => {
+            if (stopped || !recorder || recorder.state === 'inactive') return;
+            analyser.getByteTimeDomainData(buf);
+            let sumSq = 0;
+            for (let i = 0; i < buf.length; i++) {
+              const v = (buf[i] - 128) / 128;
+              sumSq += v * v;
+            }
+            const rms = Math.sqrt(sumSq / buf.length);
+            const now = performance.now();
+            if (rms > 0.018) {
+              speechDetected = true;
+              lastSpeechAt = now;
+            }
+            if ((speechDetected && now - lastSpeechAt >= 1100) || now - startedAt >= 14000) {
+              stopped = true;
+              if (recorder.state !== 'inactive') recorder.stop();
+            }
+          }, 80);
+        } catch {
+          // Fallback if AudioContext is blocked
+        }
+
+        recorder.start(250);
+        onInterim('Listening... (bolte hi auto-send hoga)');
       })
       .catch((err) => {
         onError(`Mic permission error: ${err instanceof Error ? err.message : String(err)}`);

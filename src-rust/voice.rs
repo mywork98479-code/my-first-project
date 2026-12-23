@@ -131,3 +131,91 @@ pub async fn synthesize_voicestudio_tts(
     }
     response.bytes().await.map(|b| b.to_vec()).map_err(|e| e.to_string())
 }
+
+
+pub async fn transcribe_audio(
+    audio_bytes: &[u8],
+    mime_type: &str,
+    provider: &str,
+    api_key: &str,
+    base_url: &str,
+    language: &str,
+) -> Value {
+    if audio_bytes.is_empty() {
+        return json!({ "ok": false, "error": "Empty audio" });
+    }
+    let key = api_key.trim();
+    if key.is_empty() {
+        return json!({ "ok": false, "error": "Add Groq, OpenAI, or Gemini API key in Settings for Electron mic STT." });
+    }
+    let client = reqwest::Client::new();
+    let prov = provider.trim().to_lowercase();
+
+    if prov == "gemini" {
+        use base64::engine::general_purpose::STANDARD as B64;
+        use base64::Engine;
+        let b64 = B64.encode(audio_bytes);
+        let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+        let body = json!({
+            "contents": [{
+                "parts": [
+                    { "text": "Transcribe this audio accurately in Hinglish or English. Return only the spoken text." },
+                    { "inlineData": { "mimeType": mime_type, "data": b64 } }
+                ]
+            }]
+        });
+        match client.post(url).header("x-goog-api-key", key).json(&body).send().await {
+            Ok(resp) => {
+                let data: Value = resp.json().await.unwrap_or_else(|_| json!({}));
+                let text = data["candidates"][0]["content"]["parts"][0]["text"]
+                    .as_str()
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                if !text.is_empty() {
+                    return json!({ "ok": true, "text": text });
+                }
+                return json!({ "ok": false, "error": format!("Gemini STT failed: {data}") });
+            }
+            Err(e) => return json!({ "ok": false, "error": e.to_string() }),
+        }
+    }
+
+    // OpenAI / Groq Whisper transcription
+    let ep = if !base_url.trim().is_empty() {
+        base_url.trim().trim_end_matches('/')
+    } else if prov == "groq" {
+        "https://api.groq.com/openai/v1"
+    } else {
+        "https://api.openai.com/v1"
+    };
+    let model = if prov == "groq" { "whisper-large-v3-turbo" } else { "whisper-1" };
+    let part = reqwest::multipart::Part::bytes(audio_bytes.to_vec())
+        .file_name("speech.webm")
+        .mime_str(mime_type)
+        .unwrap_or_else(|_| reqwest::multipart::Part::bytes(audio_bytes.to_vec()));
+    let mut form = reqwest::multipart::Form::new()
+        .text("model", model.to_string())
+        .part("file", part);
+    if !language.trim().is_empty() {
+        form = form.text("language", language.trim().to_string());
+    }
+    match client
+        .post(format!("{ep}/audio/transcriptions"))
+        .bearer_auth(key)
+        .multipart(form)
+        .send()
+        .await
+    {
+        Ok(resp) => {
+            let data: Value = resp.json().await.unwrap_or_else(|_| json!({}));
+            let text = data["text"].as_str().unwrap_or("").trim().to_string();
+            if !text.is_empty() {
+                json!({ "ok": true, "text": text })
+            } else {
+                json!({ "ok": false, "error": format!("STT failed: {data}") })
+            }
+        }
+        Err(e) => json!({ "ok": false, "error": e.to_string() }),
+    }
+}

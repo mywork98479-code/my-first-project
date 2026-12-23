@@ -314,6 +314,50 @@ async fn post_tts(Json(req): Json<TtsReq>) -> Result<Response, (StatusCode, Stri
     ))
 }
 
+async fn voice_stt(
+    State(state): State<AppState>,
+    mut multipart: Multipart,
+) -> Json<Value> {
+    let mut audio_bytes: Vec<u8> = Vec::new();
+    let mut mime = "audio/webm".to_string();
+    let mut language = "en".to_string();
+    let mut provider = String::new();
+    let mut api_key = String::new();
+    let mut base_url = String::new();
+
+    while let Ok(Some(field)) = multipart.next_field().await {
+        let name = field.name().unwrap_or("").to_string();
+        if name == "file" {
+            if let Some(ct) = field.content_type() {
+                mime = ct.to_string();
+            }
+            if let Ok(b) = field.bytes().await {
+                audio_bytes = b.to_vec();
+            }
+        } else if let Ok(txt) = field.text().await {
+            match name.as_str() {
+                "language" => language = txt,
+                "provider" => provider = txt,
+                "apiKey" => api_key = txt,
+                "baseUrl" => base_url = txt,
+                _ => {}
+            }
+        }
+    }
+
+    if api_key.trim().is_empty() && !provider.trim().is_empty() {
+        if let Some(sec) = state.vault.get_secret(&provider) {
+            api_key = sec.api_key;
+            if base_url.trim().is_empty() {
+                base_url = sec.base_url;
+            }
+        }
+    }
+
+    let res = voice::transcribe_audio(&audio_bytes, &mime, &provider, &api_key, &base_url, &language).await;
+    Json(res)
+}
+
 async fn upload_voice_sample(
     State(state): State<AppState>,
     mut multipart: Multipart,
@@ -733,6 +777,7 @@ fn build_router(state: AppState) -> Router {
         .route("/api/voice/presets", get(get_voice_presets))
         .route("/api/voicestudio/status", get(voicestudio_status))
         .route("/api/tts", post(post_tts))
+        .route("/api/voice/stt", post(voice_stt))
         .route(
             "/api/voice/sample",
             post(upload_voice_sample).delete(delete_voice_sample_handler),
