@@ -1877,3 +1877,120 @@ body,
   background: rgba(6, 24, 48, 0.75);
   border: 1px solid rgba(34, 211, 238, 0.2);
 }
+
+
+/* ===== Iron Man Movie-Style Stark HUD Accents ===== */
+.holo-card,
+.holo-center-workspace {
+  position: relative;
+  border-color: rgba(0, 229, 255, 0.42);
+}
+
+.holo-card::before,
+.holo-card::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+
+.holo-card::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid #f59e0b;
+  border-left: 2px solid #f59e0b;
+  border-top-left-radius: 6px;
+}
+
+.holo-card::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid #00e5ff;
+  border-right: 2px solid #00e5ff;
+  border-bottom-right-radius: 6px;
+}
+
+.stark-arc-reactor {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.25), rgba(2, 10, 24, 0.9));
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.45), 0 0 8px rgba(245, 158, 11, 0.35);
+}
+
+.stark-arc-reactor svg {
+  animation: holoSpin 12s linear infinite;
+}
+
+.stark-mark-tag {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fbbf24;
+  padding: 2px 7px;
+  margin-left: 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.stark-bars {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stark-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+
+.stark-bar-row span {
+  width: 48px;
+}
+
+.stark-bar-row div {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 229, 255, 0.14);
+  overflow: hidden;
+}
+
+.stark-bar-row i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #00e5ff, #f59e0b);
+  transition: width 0.3s ease;
+}
+
+.stark-radar {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(0, 229, 255, 0.55);
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.16), rgba(2, 10, 24, 0.9));
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fbbf24;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.stark-radar-sweep {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 0deg, rgba(0, 229, 255, 0.42) 0deg, transparent 70deg);
+  animation: holoSpin 3.2s linear infinite;
+}

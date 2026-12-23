@@ -3,7 +3,6 @@ import {
   Activity,
   Bell,
   Calendar,
-  Cpu,
   FileSpreadsheet,
   FileText,
   Globe,
@@ -125,14 +124,18 @@ export function HoloHud({
       <div className="holo-grid-bg" />
 
       {/* Top Command Header */}
-      <header className="holo-topbar">
+      <header className="holo-topbar stark-header">
         <div className="holo-brand">
-          <div className="holo-brand-badge">
-            <Cpu size={20} color="#22d3ee" />
+          <div className="stark-arc-reactor" title="Sathi Arc Core">
+            <svg width="36" height="36" viewBox="0 0 40 40">
+              <circle cx="20" cy="20" r="17" fill="none" stroke="#00e5ff" strokeWidth="1.5" strokeDasharray="6 3" />
+              <circle cx="20" cy="20" r="11" fill="none" stroke="#f59e0b" strokeWidth="1.8" strokeDasharray="4 2" />
+              <circle cx="20" cy="20" r="5" fill="#67e8f9" />
+            </svg>
           </div>
           <div>
-            <div className="holo-title">{config.companionName || 'Sathi'} AI Command Center</div>
-            <div className="holo-subtitle">Standalone Fullscreen Assistant · {config.provider} ({config.model})</div>
+            <div className="holo-title">{config.companionName || 'Sathi'} AI <span className="stark-mark-tag">MK-VII HUD</span></div>
+            <div className="holo-subtitle">STARK-CLASS COMMAND CENTER · {config.provider.toUpperCase()} ({config.model})</div>
           </div>
         </div>
 
@@ -278,16 +281,25 @@ export function HoloHud({
           )}
         </section>
 
-        {/* Right Column: Readiness + Quick Actions */}
+        {/* Right Column: Readiness + Stark Telemetry + Quick Actions */}
         <aside className="holo-col holo-right">
-          <div className="holo-card holo-companion-card">
-            <div>
-              <div className="holo-card-title">System Status</div>
+          <div className="holo-card holo-companion-card stark-panel">
+            <div style={{ flex: 1 }}>
+              <div className="holo-card-title">STARK TELEMETRY</div>
               <ul className="holo-check-list">
                 <li><span>✓</span> Brain: {offlineMode ? 'Ollama Local' : config.provider}</li>
                 <li><span>✓</span> Memory: Persistent SQLite</li>
                 <li><span>✓</span> Readiness: {readiness}%</li>
               </ul>
+              <div className="stark-bars">
+                <div className="stark-bar-row"><span>NEURAL</span><div><i style={{ width: `${readiness}%` }} /></div></div>
+                <div className="stark-bar-row"><span>CORE</span><div><i style={{ width: speaking ? '94%' : '68%' }} /></div></div>
+                <div className="stark-bar-row"><span>SHIELD</span><div><i style={{ width: '100%' }} /></div></div>
+              </div>
+            </div>
+            <div className="stark-radar" aria-hidden="true">
+              <div className="stark-radar-sweep" />
+              <span>{readiness}%</span>
             </div>
           </div>
 
