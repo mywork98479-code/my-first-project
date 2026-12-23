@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, screen, session, globalShortcut } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, screen, session, globalShortcut, ipcMain } = require('electron');
 const crypto = require('node:crypto');
 const net = require('node:net');
 const path = require('node:path');
@@ -87,16 +87,16 @@ async function createWindow() {
 
   const icon = createOrbIcon();
   const { width: screenW, height: screenH } = screen.getPrimaryDisplay().workAreaSize;
-  const winW = 430;
-  const winH = 680;
+  const winW = Math.min(1060, Math.max(820, screenW - 80));
+  const winH = Math.min(720, Math.max(580, screenH - 80));
 
   win = new BrowserWindow({
     width: winW,
     height: winH,
-    x: Math.max(0, screenW - winW - 24),
-    y: Math.max(0, screenH - winH - 24),
-    minWidth: 340,
-    minHeight: 500,
+    x: Math.max(0, Math.round((screenW - winW) / 2)),
+    y: Math.max(0, Math.round((screenH - winH) / 2)),
+    minWidth: 420,
+    minHeight: 540,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -188,6 +188,19 @@ if (!gotLock) {
     });
     await createWindow();
     createTray();
+
+    ipcMain.on('sathi:window-minimize', () => {
+      if (win) win.minimize();
+    });
+    ipcMain.on('sathi:window-maximize', () => {
+      if (!win) return;
+      if (win.isMaximized()) win.unmaximize();
+      else win.maximize();
+    });
+    ipcMain.on('sathi:window-close', () => {
+      app.isQuiting = true;
+      app.quit();
+    });
     globalShortcut.register('CommandOrControl+Shift+Space', () => {
       if (!win) return;
       if (win.isVisible()) win.hide();

@@ -29,7 +29,8 @@ body,
   display: flex;
   flex-direction: column;
   height: 100%;
-  max-width: 920px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
   background: radial-gradient(circle at top, rgba(23, 27, 45, 0.92) 0%, rgba(11, 13, 20, 0.88) 70%);
   backdrop-filter: blur(22px);
@@ -1141,8 +1142,25 @@ body,
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 240px;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.holo-win-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(34, 211, 238, 0.25);
+}
+
+.holo-icon-btn.close:hover {
+  border-color: #ef4444;
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.22);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
 }
 
 .holo-portal {
@@ -1246,18 +1264,17 @@ body,
 }
 
 .holo-chat-overlay {
-  position: absolute;
-  bottom: 4px;
-  left: 8px;
-  right: 8px;
+  position: relative;
+  width: 100%;
   background: rgba(3, 15, 32, 0.88);
   border: 1px solid rgba(34, 211, 238, 0.35);
   border-radius: 10px;
   padding: 8px 10px;
   backdrop-filter: blur(10px);
-  max-height: 155px;
+  max-height: 148px;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 .holo-chat-head {

@@ -6,14 +6,17 @@ import {
   FileSpreadsheet,
   FileText,
   History,
+  Maximize2,
   MessageSquare,
   Mic,
   MicOff,
+  Minus,
   PenTool,
   Search,
   Send,
   Settings,
   Square,
+  X,
   Zap,
 } from 'lucide-react';
 import { ChatMessage, EmotionState, ProviderConfig } from '../types';
@@ -183,6 +186,39 @@ export function HoloHud({
           <button type="button" className="holo-icon-btn" onClick={onOpenSettings} title="Settings">
             <Settings size={16} />
           </button>
+          <div className="holo-win-controls">
+            <button
+              type="button"
+              className="holo-icon-btn"
+              onClick={() => (window as unknown as { sathiWindow?: { minimize?: () => void } }).sathiWindow?.minimize?.()}
+              title="Minimize"
+              aria-label="Minimize window"
+            >
+              <Minus size={15} />
+            </button>
+            <button
+              type="button"
+              className="holo-icon-btn"
+              onClick={() => (window as unknown as { sathiWindow?: { maximize?: () => void } }).sathiWindow?.maximize?.()}
+              title="Maximize / Restore"
+              aria-label="Maximize window"
+            >
+              <Maximize2 size={14} />
+            </button>
+            <button
+              type="button"
+              className="holo-icon-btn close"
+              onClick={() => {
+                const w = window as unknown as { sathiWindow?: { close?: () => void } };
+                if (w.sathiWindow?.close) w.sathiWindow.close();
+                else window.close();
+              }}
+              title="Close Sathi AI"
+              aria-label="Close application"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
       </header>
 

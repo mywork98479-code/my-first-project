@@ -20,6 +20,7 @@ export function HoloAvatarRig({
   isDefaultAvatar = true,
 }: HoloAvatarRigProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const stateRef = useRef(state);
   const emotionRef = useRef(emotion);
   const gestureRef = useRef(gesture);
@@ -27,6 +28,17 @@ export function HoloAvatarRig({
   stateRef.current = state;
   emotionRef.current = emotion;
   gestureRef.current = gesture;
+
+  // Load provided photo (/sathi-avatar.jpg) or user-uploaded custom photo
+  useEffect(() => {
+    const src = !isDefaultAvatar && customAvatarUrl ? customAvatarUrl : '/sathi-avatar.jpg';
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      imgRef.current = img;
+    };
+    img.src = src;
+  }, [customAvatarUrl, isDefaultAvatar]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -37,20 +49,17 @@ export function HoloAvatarRig({
     let rafId = 0;
     let lastMs = performance.now();
 
-    // Procedural blink state (3-6s interval, 120-180ms duration)
-    let nextBlinkAt = lastMs + 3200;
+    let nextBlinkAt = lastMs + 3000;
     let blinkStart = 0;
     let blinkDur = 150;
     let doubleBlinkQueued = false;
 
-    // Saccade state
     let nextSaccadeAt = lastMs + 1400;
     let gazeTargetX = 0;
     let gazeTargetY = 0;
     let gazeX = 0;
     let gazeY = 0;
 
-    // Head pose smoothing
     let headTilt = 0;
     let headNod = 0;
 
@@ -62,61 +71,59 @@ export function HoloAvatarRig({
       const emo = emotionRef.current;
       const gest = gestureRef.current;
 
-      // 1. Procedural blink timer (reduced frequency while speaking)
+      // 1. Procedural blink timer (3-6s, 120-180ms, occasional double-blink)
       if (nowMs >= nextBlinkAt && blinkStart === 0) {
         blinkStart = nowMs;
         blinkDur = 120 + Math.random() * 60;
-        if (!doubleBlinkQueued && Math.random() < 0.22) {
+        if (!doubleBlinkQueued && Math.random() < 0.25) {
           doubleBlinkQueued = true;
-          nextBlinkAt = nowMs + blinkDur + 140;
+          nextBlinkAt = nowMs + blinkDur + 130;
         } else {
           doubleBlinkQueued = false;
-          const intervalBase = st === 'speaking' ? 4200 : 3000;
-          nextBlinkAt = nowMs + intervalBase + Math.random() * 2800;
+          const base = st === 'speaking' ? 4200 : 2800;
+          nextBlinkAt = nowMs + base + Math.random() * 2600;
         }
       }
 
-      let blinkAmount = 0; // 0 = open, 1 = closed
+      let blinkAmount = 0;
       if (blinkStart > 0) {
         const p = (nowMs - blinkStart) / blinkDur;
-        if (p >= 1) {
-          blinkStart = 0;
-        } else {
-          blinkAmount = Math.sin(p * Math.PI);
-        }
+        if (p >= 1) blinkStart = 0;
+        else blinkAmount = Math.sin(p * Math.PI);
       }
 
-      // 2. Eye saccades (Thinking looks slightly up & right)
+      // 2. Eye saccades
       if (st === 'thinking') {
-        gazeTargetX = 3.2 + Math.sin(t * 1.4) * 1.2;
-        gazeTargetY = -2.8;
+        gazeTargetX = 2.6 + Math.sin(t * 1.4) * 1.0;
+        gazeTargetY = -2.0;
       } else if (st === 'listening') {
         gazeTargetX = 0;
-        gazeTargetY = 0.5;
+        gazeTargetY = 0.4;
       } else if (nowMs >= nextSaccadeAt) {
-        gazeTargetX = (Math.random() - 0.5) * 3.4;
-        gazeTargetY = (Math.random() - 0.5) * 2.0;
-        nextSaccadeAt = nowMs + 1200 + Math.random() * 2400;
+        gazeTargetX = (Math.random() - 0.5) * 2.6;
+        gazeTargetY = (Math.random() - 0.5) * 1.6;
+        nextSaccadeAt = nowMs + 1200 + Math.random() * 2200;
       }
       gazeX += (gazeTargetX - gazeX) * Math.min(1, dt * 10);
       gazeY += (gazeTargetY - gazeY) * Math.min(1, dt * 10);
 
-      // 3. Lip-sync viseme frame
+      // 3. Real-time Lip-Sync viseme sample
       const vis = lipSyncEngine.sample(dt);
 
-      // 4. Breathing, head tilt & speech-rhythm nods
-      const breathY = Math.sin(t * 1.8) * 2.4;
+      // 4. 3D Parallax Breathing, Head Tilt & Speech-Rhythm Nod
+      const breathY = Math.sin(t * 1.8) * 2.8;
+      const breathScale = 1 + Math.sin(t * 1.8) * 0.012;
       const targetTilt =
         st === 'listening'
-          ? 0.055
+          ? 0.045
           : st === 'thinking'
-            ? -0.045
+            ? -0.04
             : gest === 'point_ui'
-              ? 0.07
-              : Math.sin(t * 0.85) * 0.025;
+              ? 0.06
+              : Math.sin(t * 0.85) * 0.022;
       const targetNod =
         st === 'speaking'
-          ? Math.sin(t * 7.5) * (2.2 + vis.energy * 3.0)
+          ? Math.sin(t * 7.8) * (2.4 + vis.energy * 3.5)
           : st === 'acting'
             ? Math.sin(t * 9.0) * 3.5
             : Math.sin(t * 1.2) * 0.8;
@@ -129,181 +136,117 @@ export function HoloAvatarRig({
       ctx.clearRect(0, 0, W, H);
 
       const cx = W / 2;
-      const baseY = H * 0.54;
+      const cy = H / 2 - 4;
+      const radius = 104;
 
       // Pedestal hologram beam
-      const beamGrad = ctx.createRadialGradient(cx, H - 16, 12, cx, H - 16, 128);
-      beamGrad.addColorStop(0, st === 'error' ? 'rgba(239,68,68,0.55)' : 'rgba(34,211,238,0.58)');
-      beamGrad.addColorStop(0.6, 'rgba(14,165,233,0.16)');
+      const beamGrad = ctx.createRadialGradient(cx, H - 14, 10, cx, H - 14, 126);
+      beamGrad.addColorStop(0, st === 'error' ? 'rgba(239,68,68,0.65)' : 'rgba(34,211,238,0.65)');
+      beamGrad.addColorStop(0.6, 'rgba(14,165,233,0.18)');
       beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = beamGrad;
       ctx.beginPath();
-      ctx.ellipse(cx, H - 16, 125, 22, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, H - 14, 122, 20, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Articulated Shoulders & Torso
+      // 3D Rigged Photo Portrait inside circular hologram mask
       ctx.save();
-      ctx.translate(cx, baseY + 58 + breathY * 0.8);
-      const bodyGrad = ctx.createLinearGradient(0, -30, 0, 80);
-      bodyGrad.addColorStop(0, 'rgba(34, 211, 238, 0.34)');
-      bodyGrad.addColorStop(1, 'rgba(8, 47, 73, 0.65)');
-      ctx.fillStyle = bodyGrad;
-      ctx.strokeStyle = 'rgba(103, 232, 249, 0.82)';
-      ctx.lineWidth = 2;
-
-      ctx.beginPath();
-      ctx.moveTo(-78, 65);
-      ctx.quadraticCurveTo(-72, -6, -24, -18);
-      ctx.lineTo(24, -18);
-      ctx.quadraticCurveTo(72, -6, 78, 65);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Gesture arm highlight when acting
-      if (st === 'acting' || gest === 'point_ui') {
-        ctx.strokeStyle = '#67e8f9';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(58, 12);
-        ctx.quadraticCurveTo(96, -8 + Math.sin(t * 8) * 5, 114, -22);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(116, -23, 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#22d3ee';
-        ctx.fill();
-      }
-
-      // Chest infinity emblem
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.ellipse(-9, 22, 9, 5.5, 0, 0, Math.PI * 2);
-      ctx.ellipse(9, 22, 9, 5.5, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // Articulated Head + Hair + Face
-      ctx.save();
-      ctx.translate(cx, baseY - 12 + breathY + headNod);
+      ctx.translate(cx, cy + breathY + headNod * 0.5);
       ctx.rotate(headTilt);
+      ctx.scale(breathScale, breathScale);
 
-      // Back hair silhouette
-      ctx.fillStyle = 'rgba(12, 42, 74, 0.92)';
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
-      ctx.lineWidth = 1.8;
+      // Circular clip with subtle 3D depth rim
       ctx.beginPath();
-      ctx.ellipse(0, -14, 58, 66, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
 
-      // Hair bun on top
-      ctx.beginPath();
-      ctx.arc(0, -76, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const photo = imgRef.current;
+      if (photo) {
+        const size = radius * 2.12;
+        ctx.drawImage(photo, -size / 2 + gazeX * 0.4, -size / 2 + gazeY * 0.4, size, size);
 
-      // Neck
-      ctx.fillStyle = 'rgba(125, 211, 252, 0.25)';
-      ctx.fillRect(-13, 36, 26, 22);
+        // Hologram cyan Fresnel tint overlay
+        const fresnel = ctx.createRadialGradient(0, -10, radius * 0.35, 0, 0, radius);
+        fresnel.addColorStop(0, 'rgba(34, 211, 238, 0.04)');
+        fresnel.addColorStop(0.75, 'rgba(14, 165, 233, 0.16)');
+        fresnel.addColorStop(1, 'rgba(34, 211, 238, 0.45)');
+        ctx.fillStyle = fresnel;
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
 
-      // Face oval
-      const faceGrad = ctx.createRadialGradient(-8, -14, 8, 0, 0, 56);
-      faceGrad.addColorStop(0, 'rgba(186, 230, 253, 0.42)');
-      faceGrad.addColorStop(1, 'rgba(14, 116, 144, 0.26)');
-      ctx.fillStyle = faceGrad;
-      ctx.strokeStyle = 'rgba(103, 232, 249, 0.88)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(0, -4, 44, 52, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Front bangs
-      ctx.fillStyle = 'rgba(12, 52, 92, 0.88)';
-      ctx.beginPath();
-      ctx.moveTo(-44, -18);
-      ctx.quadraticCurveTo(-20, -56, 0, -44);
-      ctx.quadraticCurveTo(22, -56, 44, -18);
-      ctx.quadraticCurveTo(20, -34, 0, -28);
-      ctx.quadraticCurveTo(-20, -34, -44, -18);
-      ctx.fill();
-
-      // Eyebrows (emotion + state reactive)
-      const browLift = st === 'thinking' ? -4 : emo === 'happy' || emo === 'excited' ? -3 : st === 'error' ? 2 : 0;
-      ctx.strokeStyle = '#bae6fd';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-26, -20 + browLift);
-      ctx.quadraticCurveTo(-18, -24 + browLift, -9, -20 + browLift);
-      ctx.moveTo(9, -20 + browLift);
-      ctx.quadraticCurveTo(18, -24 + browLift, 26, -20 + browLift);
-      ctx.stroke();
-
-      // Eyes + Eyelids (eyeBlinkLeft & eyeBlinkRight)
-      const eyeOpenH = Math.max(1.2, 7.5 * (1 - blinkAmount));
-      for (const side of [-1, 1]) {
-        const ex = side * 18;
-        const ey = -7;
-
-        ctx.fillStyle = 'rgba(224, 247, 255, 0.9)';
-        ctx.beginPath();
-        ctx.ellipse(ex, ey, 9.5, eyeOpenH, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (eyeOpenH > 2.4) {
-          ctx.fillStyle = '#0ea5e9';
-          ctx.beginPath();
-          ctx.arc(ex + gazeX, ey + gazeY * 0.6, 4.3, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#082f49';
-          ctx.beginPath();
-          ctx.arc(ex + gazeX, ey + gazeY * 0.6, 2.0, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(ex + gazeX + 1.4, ey + gazeY * 0.6 - 1.4, 1.1, 0, Math.PI * 2);
-          ctx.fill();
+        // Eye-blink shutters aligned to the provided portrait's eyes
+        if (blinkAmount > 0.04) {
+          const eyeY = -radius * 0.15;
+          const eyeOffsetX = radius * 0.21;
+          const lidH = 11 * blinkAmount;
+          ctx.fillStyle = 'rgba(210, 178, 164, 0.92)';
+          ctx.strokeStyle = 'rgba(30, 35, 58, 0.85)';
+          ctx.lineWidth = 1.6;
+          for (const side of [-1, 1]) {
+            const ex = side * eyeOffsetX;
+            ctx.beginPath();
+            ctx.ellipse(ex, eyeY, 15, Math.max(1.5, lidH), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(ex - 14, eyeY + lidH * 0.2);
+            ctx.quadraticCurveTo(ex, eyeY + lidH * 0.5, ex + 14, eyeY + lidH * 0.2);
+            ctx.stroke();
+          }
         }
-      }
 
-      // Subtle nose
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, -2);
-      ctx.lineTo(-2, 8);
-      ctx.lineTo(2, 9);
-      ctx.stroke();
-
-      // Mouth driven by VisemeFrame (AA, EE, OH, MBP, FV, rest)
-      const mw = 8 + vis.width * 10 - vis.round * 5;
-      const mh = 1.5 + vis.openness * 9.5;
-      const smileCurve = emo === 'caring' || emo === 'happy' || emo === 'playful' ? 3.5 : 1.0;
-
-      ctx.fillStyle = vis.openness > 0.14 ? 'rgba(6, 24, 48, 0.92)' : 'transparent';
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      if (vis.openness <= 0.12) {
-        ctx.moveTo(-mw, 22);
-        ctx.quadraticCurveTo(0, 22 + smileCurve, mw, 22);
+        // Real-time Lip-Sync mouth overlay aligned to portrait's mouth
+        const mouthY = radius * 0.24;
+        if (vis.openness > 0.1 || st === 'speaking') {
+          const mw = 8 + vis.width * 7 - vis.round * 3;
+          const mh = Math.max(1.5, vis.openness * 8.5);
+          ctx.fillStyle = 'rgba(32, 16, 28, 0.86)';
+          ctx.strokeStyle = 'rgba(103, 232, 249, 0.78)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(0, mouthY, mw, mh, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       } else {
-        ctx.ellipse(0, 23, mw, mh, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Fallback gradient silhouette while image loads
+        const g = ctx.createRadialGradient(0, 0, 12, 0, 0, radius);
+        g.addColorStop(0, 'rgba(34, 211, 238, 0.35)');
+        g.addColorStop(1, 'rgba(6, 24, 48, 0.92)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
       }
-      ctx.stroke();
 
+      // Hologram scanlines inside portrait
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.06)';
+      for (let y = -radius + (Math.floor(t * 28) % 6); y < radius; y += 6) {
+        ctx.fillRect(-radius, y, radius * 2, 1.4);
+      }
       ctx.restore();
 
-      // Hologram Shader Scanlines overlay
-      ctx.fillStyle = 'rgba(34, 211, 238, 0.045)';
-      for (let y = (Math.floor(t * 24) % 6); y < H; y += 6) {
-        ctx.fillRect(0, y, W, 1.5);
+      // Glowing 3D Fresnel outer ring around avatar
+      ctx.save();
+      ctx.translate(cx, cy + breathY + headNod * 0.5);
+      ctx.strokeStyle =
+        st === 'listening'
+          ? '#34d399'
+          : st === 'speaking'
+            ? '#22d3ee'
+            : st === 'error'
+              ? '#ef4444'
+              : 'rgba(56, 189, 248, 0.88)';
+      ctx.lineWidth = st === 'speaking' ? 3.2 : 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 3 + (st === 'speaking' ? vis.energy * 4 : 0), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Emotion badge glow dot
+      if (emo === 'happy' || emo === 'excited' || st === 'acting') {
+        ctx.fillStyle = '#22d3ee';
+        ctx.beginPath();
+        ctx.arc(radius * 0.72, -radius * 0.72, 4, 0, Math.PI * 2);
+        ctx.fill();
       }
+      ctx.restore();
 
       rafId = requestAnimationFrame(drawFrame);
     };
@@ -314,13 +257,6 @@ export function HoloAvatarRig({
 
   return (
     <div className="holo-rig-stage">
-      {!isDefaultAvatar && customAvatarUrl && (
-        <img
-          src={customAvatarUrl}
-          alt="Custom Sathi Avatar"
-          className="holo-custom-ghost"
-        />
-      )}
       <canvas ref={canvasRef} width={300} height={300} className="holo-rig-canvas" />
     </div>
   );
