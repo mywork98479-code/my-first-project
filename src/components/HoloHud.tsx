@@ -222,7 +222,7 @@ export function HoloHud({
             </div>
             <div className="holo-mini-win-item">
               <strong>Voice &amp; Lip-Sync</strong>
-              <small>{config.voice.ttsMode} · {siriMode ? 'Siri Continuous ON' : 'Push-to-Talk'}</small>
+              <small>{config.voice.ttsMode} · Always Listening: {siriMode ? 'ON' : 'OFF'}</small>
             </div>
             <div className="holo-mini-win-item">
               <strong>Safety &amp; Sandbox</strong>
@@ -370,26 +370,19 @@ export function HoloHud({
           {micSupported && (
             <button
               type="button"
-              className={`holo-mic-btn ${listening ? 'listening' : ''}`}
-              onClick={onToggleMic}
-              aria-label="Toggle microphone"
-              title={listening ? 'Stop listening' : 'Speak (Barge-in)'}
-            >
-              {listening ? <MicOff size={18} /> : <Mic size={18} />}
-            </button>
-          )}
-          {onToggleSiriMode && (
-            <button
-              type="button"
               className={`holo-siri-btn ${siriMode ? 'active' : ''}`}
               onClick={() => {
-                onToggleSiriMode();
-                if (!siriMode && !listening) onToggleMic();
+                if (speaking) {
+                  onToggleMic();
+                  return;
+                }
+                onToggleSiriMode?.();
               }}
-              title="Siri-style continuous hands-free conversation"
+              aria-label="Toggle Always Listening"
+              title="Toggle Always Listening ON / OFF"
             >
-              <span className="holo-siri-orb" />
-              <span>{siriMode ? 'Siri Live' : 'Siri Mode'}</span>
+              {siriMode ? <Mic size={16} /> : <MicOff size={16} />}
+              <span>Always Listening: {siriMode ? 'ON' : 'OFF'}</span>
             </button>
           )}
           <input

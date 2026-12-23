@@ -69,7 +69,7 @@ export function App() {
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
   const [dreaming, setDreaming] = useState(false);
-  const [callMode, setCallMode] = useState(false);
+  const [callMode, setCallMode] = useState(true);
   const [emotion, setEmotion] = useState<EmotionState>('caring');
   const [showHud, setShowHud] = useState(true);
   const [taskProgress, setTaskProgress] = useState<{
@@ -436,6 +436,23 @@ export function App() {
   };
 
   micToggleRef.current = handleToggleMic;
+
+  useEffect(() => {
+    if (!callMode) {
+      if (listening) {
+        recRef.current?.stop();
+        setListening(false);
+      }
+      return;
+    }
+    if (listening || streaming || speaking || showSettings || !isSpeechRecognitionSupported()) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      micToggleRef.current();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [callMode, listening, streaming, speaking, showSettings]);
   sendRef.current = (text) => { void handleSend(text); };
 
   useEffect(() => {
