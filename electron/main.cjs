@@ -190,15 +190,23 @@ if (!gotLock) {
     createTray();
 
     ipcMain.on('sathi:window-minimize', () => {
-      if (win) win.minimize();
+      const target = BrowserWindow.getFocusedWindow() || win;
+      if (target && !target.isDestroyed()) target.minimize();
     });
     ipcMain.on('sathi:window-maximize', () => {
-      if (!win) return;
-      if (win.isMaximized()) win.unmaximize();
-      else win.maximize();
+      const target = BrowserWindow.getFocusedWindow() || win;
+      if (!target || target.isDestroyed()) return;
+      if (target.isMaximized()) target.unmaximize();
+      else target.maximize();
     });
     ipcMain.on('sathi:window-close', () => {
       app.isQuiting = true;
+      if (serverProc && !serverProc.killed) {
+        try { serverProc.kill(); } catch {}
+      }
+      if (win && !win.isDestroyed()) {
+        win.destroy();
+      }
       app.quit();
     });
     globalShortcut.register('CommandOrControl+Shift+Space', () => {

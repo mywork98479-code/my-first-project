@@ -199,6 +199,12 @@ export async function speakText(
     lipSyncEngine.startFromText(clean);
     onStart?.();
   };
+  utterance.onboundary = (e: SpeechSynthesisEvent) => {
+    if (e.name === 'word') {
+      const word = clean.slice(e.charIndex, e.charIndex + (e.charLength || 6));
+      lipSyncEngine.pulseWord(word);
+    }
+  };
   utterance.onend = () => {
     lipSyncEngine.stop();
     onEnd?.();

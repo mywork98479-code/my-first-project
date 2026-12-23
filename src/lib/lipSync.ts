@@ -40,6 +40,21 @@ class LipSyncEngine {
   private audioCtx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
   private freqBuf: Uint8Array<ArrayBuffer> | null = null;
+  private wordPulseEnergy = 0;
+
+  public pulseWord(word: string): void {
+    const ch = (word.trim()[0] || 'a').toLowerCase();
+    const v = CHAR_TO_VISEME[ch] || 'AA';
+    const now = performance.now();
+    this.startPerfMs = now;
+    this.queue = [
+      { atMs: 0, viseme: v },
+      { atMs: 90, viseme: 'EE' },
+      { atMs: 180, viseme: 'rest' },
+    ];
+    this.wordPulseEnergy = 0.9;
+    this.active = true;
+  }
 
   public startFromText(text: string, audioEl?: HTMLAudioElement): void {
     const clean = text.replace(/\[[^\]]+\]/g, ' ').trim();
@@ -50,11 +65,15 @@ class LipSyncEngine {
     for (const ch of clean.toLowerCase()) {
       if (ch === ' ' || ch === ',' || ch === '.') {
         this.queue.push({ atMs: cursorMs, viseme: 'rest' });
-        cursorMs += ch === '.' ? 180 : 85;
-      } else {
-        const v = CHAR_TO_VISEME[ch] || 'EE';
+        cursorMs += ch === '.' ? 220 : 105;
+      } else if ('aeiou'.includes(ch)) {
+        const v = CHAR_TO_VISEME[ch] || 'AA';
         this.queue.push({ atMs: cursorMs, viseme: v });
-        cursorMs += 68;
+        cursorMs += 115;
+      } else if ('mbpfv'.includes(ch)) {
+        const v = CHAR_TO_VISEME[ch] || 'MBP';
+        this.queue.push({ atMs: cursorMs, viseme: v });
+        cursorMs += 85;
       }
     }
     this.queue.push({ atMs: cursorMs + 80, viseme: 'rest' });
@@ -111,7 +130,8 @@ class LipSyncEngine {
         for (let i = 0; i < this.freqBuf.length; i++) sum += this.freqBuf[i];
         audioEnergy = Math.min(1, (sum / this.freqBuf.length) / 72);
       } else {
-        audioEnergy = targetId === 'rest' ? 0.08 : 0.65;
+        this.wordPulseEnergy = Math.max(0, this.wordPulseEnergy - dtSec * 3.5);
+        audioEnergy = Math.max(this.wordPulseEnergy, targetId === 'rest' ? 0.05 : 0.62);
       }
     }
 

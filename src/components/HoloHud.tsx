@@ -43,6 +43,8 @@ interface HoloHudProps {
   onOpenActivity: () => void;
   onOpenWorkflows: () => void;
   micSupported: boolean;
+  siriMode?: boolean;
+  onToggleSiriMode?: () => void;
 }
 
 function InfinityLogo({ size = 26 }: { size?: number }) {
@@ -91,6 +93,8 @@ export function HoloHud({
   onOpenActivity,
   onOpenWorkflows,
   micSupported,
+  siriMode = false,
+  onToggleSiriMode,
 }: HoloHudProps) {
   const [now, setNow] = useState(() => new Date());
   const [chatMinimized, setChatMinimized] = useState(false);
@@ -284,11 +288,9 @@ export function HoloHud({
           </div>
         </aside>
 
-        {/* Center Hologram Stage */}
+        {/* Center Avatar Stage (No Blue Circles) */}
         <section className="holo-center">
           <div className={`holo-portal ${speaking ? 'speaking' : ''} ${listening ? 'listening' : ''} ${streaming ? 'thinking' : ''}`}>
-            <div className="holo-portal-ring outer" />
-            <div className="holo-portal-ring inner" />
             <VrmHoloStage
               vrmUrl={config.livePortraitUrl?.endsWith('.vrm') ? config.livePortraitUrl : undefined}
               state={assistantState}
@@ -440,6 +442,20 @@ export function HoloHud({
               title={listening ? 'Stop listening' : 'Speak (Barge-in)'}
             >
               {listening ? <MicOff size={18} /> : <Mic size={18} />}
+            </button>
+          )}
+          {onToggleSiriMode && (
+            <button
+              type="button"
+              className={`holo-siri-btn ${siriMode ? 'active' : ''}`}
+              onClick={() => {
+                onToggleSiriMode();
+                if (!siriMode && !listening) onToggleMic();
+              }}
+              title="Siri-style continuous hands-free conversation"
+            >
+              <span className="holo-siri-orb" />
+              <span>{siriMode ? 'Siri Live' : 'Siri Mode'}</span>
             </button>
           )}
           <input

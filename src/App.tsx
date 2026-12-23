@@ -482,6 +482,8 @@ export function App() {
           onOpenActivity={() => setShowActivity(true)}
           onOpenWorkflows={() => setShowWorkflows(true)}
           micSupported={isSpeechRecognitionSupported()}
+          siriMode={callMode}
+          onToggleSiriMode={() => setCallMode((v) => !v)}
         />
       ) : (
       <>
